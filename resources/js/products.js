@@ -1,4 +1,4 @@
-import { apiMessage, apiRequest, escapeHtml, formatRupiah, pagedItems, requireSession } from './nivora-api';
+import { apiMessage, apiRequest, escapeHtml, formatRupiah, getSession, pagedItems, requireSession } from './nivora-api';
 
 export function bindPhotoDropzone(root, initialPhoto = null) {
     const input = root.querySelector('[data-product-photo]');
@@ -86,6 +86,9 @@ function initializeProductList(root) {
         count: root.querySelector('[data-products-count]'),
         footer: root.querySelector('[data-products-footer]'),
         footerCount: root.querySelector('[data-products-footer-count]'),
+        importButton: root.querySelector('[data-import-products]'),
+        importFile: root.querySelector('[data-import-products-file]'),
+        templateButton: root.querySelector('[data-download-product-template]'),
     };
     const state = { products: [], outlets: [], inventory: [] };
 
@@ -181,6 +184,57 @@ function initializeProductList(root) {
 
     elements.search.addEventListener('input', renderProducts);
     elements.outlet.addEventListener('change', () => loadInventory().catch((error) => showAlert(apiMessage(error), true)));
+    elements.importButton?.addEventListener('click', () => elements.importFile?.click());
+    elements.importFile?.addEventListener('change', async () => {
+        const file = elements.importFile.files?.[0];
+        if (!file) {
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+        elements.importButton.disabled = true;
+        elements.importButton.textContent = 'Mengimpor…';
+        try {
+            const response = await apiRequest('/products/import', { method: 'POST', body: formData });
+            showAlert(response.message || `${response.data?.imported || 0} produk berhasil diimpor.`);
+            await loadData();
+        } catch (error) {
+            showAlert(apiMessage(error), true);
+        } finally {
+            elements.importButton.disabled = false;
+            elements.importButton.innerHTML = '<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 14v5h14v-5"/></svg>Impor Excel';
+            elements.importFile.value = '';
+        }
+    });
+    elements.templateButton?.addEventListener('click', async () => {
+        const session = getSession();
+        if (!session?.token) {
+            showAlert('Sesi login tidak ditemukan. Silakan masuk kembali.', true);
+            return;
+        }
+
+        try {
+            const headers = new Headers({ Accept: 'text/csv' });
+            headers.set('Authorization', `Bearer ${session.token}`);
+            if (session.businessId) {
+                headers.set('X-Business-ID', String(session.businessId));
+            }
+            const response = await fetch('/api/v1/products/import-template', { headers, credentials: 'same-origin' });
+            if (!response.ok) {
+                throw new Error('Template produk tidak dapat diunduh.');
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'template-impor-produk.csv';
+            link.click();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            showAlert(error.message || 'Template produk tidak dapat diunduh.', true);
+        }
+    });
     elements.table.addEventListener('click', async (event) => {
         const editButton = event.target.closest('[data-product-edit-modal]');
         if (editButton) {

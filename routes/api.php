@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\MemberDirectoryController;
 use App\Http\Controllers\Api\OutletController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ProductImportController;
 use App\Http\Controllers\Api\PromoController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\StoreAnalysisController;
@@ -37,6 +38,8 @@ Route::prefix('v1')->group(function (): void {
             Route::put('business', [BusinessController::class, 'update']);
             Route::apiResource('outlets', OutletController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
             Route::apiResource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+            Route::post('products/import', [ProductImportController::class, 'import']);
+            Route::get('products/import-template', [ProductImportController::class, 'template']);
             Route::apiResource('products', ProductController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
             Route::get('payments', [PaymentController::class, 'index']);
             Route::get('cashiers', [CashierController::class, 'index']);

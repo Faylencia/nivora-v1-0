@@ -82,6 +82,7 @@
                 ['label' => 'Laporan', 'icon' => 'credit-card', 'href' => route('owner.payments.index'), 'active' => 'owner.payments.*'],
                 ['label' => 'Kasir & Poin', 'icon' => 'users', 'href' => route('owner.cashiers.index'), 'active' => 'owner.cashiers.*'],
                 ['label' => 'AI Insights', 'icon' => 'sparkles', 'href' => route('owner.ai.index'), 'active' => 'owner.ai.*'],
+                ['label' => 'AI Rekomendasi Toko', 'icon' => 'image', 'href' => route('owner.ai.store-analysis'), 'active' => 'owner.ai.store-analysis'],
                 ['label' => 'Kasir', 'icon' => 'users', 'href' => route('cashier.dashboard'), 'active' => 'cashier.*'],
                 ['label' => 'Pengaturan', 'icon' => 'settings', 'href' => route('owner.settings'), 'active' => 'owner.settings'],
             ],

@@ -6,6 +6,7 @@ import { bootPromotions } from './promotions';
 import { bootCashierPromos } from './cashier-promos';
 import { bootMemberPages } from './member';
 import { guardDashboardRole } from './nivora-api';
+import { bootStoreVisualizer } from './store-visualizer';
 
 function initializeThemePreference() {
     const root = document.documentElement;
@@ -333,4 +334,5 @@ document.addEventListener('DOMContentLoaded', () => {
     bootCashierPromos();
     bootPos();
     bootMemberPages();
+    bootStoreVisualizer();
 });
