@@ -5,6 +5,7 @@ import { bootProducts } from './products';
 import { bootPromotions } from './promotions';
 import { bootCashierPromos } from './cashier-promos';
 import { bootMemberPages } from './member';
+import { bootStoreAdvisor } from './store-advisor';
 import { guardDashboardRole } from './nivora-api';
 import { bootStoreVisualizer } from './store-visualizer';
 
@@ -335,4 +336,5 @@ document.addEventListener('DOMContentLoaded', () => {
     bootPos();
     bootMemberPages();
     bootStoreVisualizer();
+    bootStoreAdvisor();
 });
