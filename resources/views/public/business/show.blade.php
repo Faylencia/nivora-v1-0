@@ -43,6 +43,7 @@
             <section class="public-detail-section" aria-labelledby="business-location-title">
                 <div class="public-detail-section-heading"><div><p class="ni-section-label">TEMUKAN KAMI</p><h2 id="business-location-title">Lokasi toko</h2><p>Informasi lokasi dan kontak yang ditampilkan oleh bisnis.</p></div></div>
                 <div data-store-outlets class="public-outlet-grid"></div>
+                <a data-store-maps href="#" target="_blank" rel="noopener noreferrer" class="public-secondary-button mt-4 hidden">Buka lokasi di Google Maps <span aria-hidden="true">↗</span></a>
             </section>
 
             <section class="public-detail-section" aria-labelledby="business-promo-title">

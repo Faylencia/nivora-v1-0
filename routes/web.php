@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/', function () {
     $activeProducts = fn (Builder|Relation $query) => $query
@@ -33,8 +34,7 @@ Route::get('/', function () {
             $activeProducts($query);
             $query->with(['business', 'category'])
                 ->orderByRaw("CASE WHEN image IS NULL OR image = '' THEN 1 ELSE 0 END")
-                ->orderByDesc('id')
-                ->limit(4);
+                ->orderByDesc('id');
         }])
         ->orderBy('name')
         ->get();
@@ -42,12 +42,15 @@ Route::get('/', function () {
     $categories = $categories
         ->groupBy(fn (Category $category): string => mb_strtolower(trim($category->name)))
         ->map(function (Collection $matchingCategories): Category {
-            $category = $matchingCategories->first();
+            $category = $matchingCategories
+                ->sortByDesc(fn (Category $matchingCategory): int => ($matchingCategory->business_id === null ? 4 : 0)
+                    + ($matchingCategory->icon_url ? 2 : 0)
+                    + ($matchingCategory->icon && $matchingCategory->icon !== 'package' ? 1 : 0))
+                ->first();
             $category->active_products_count = $matchingCategories->sum('active_products_count');
             $category->setRelation('products', $matchingCategories
                 ->flatMap(fn (Category $matchingCategory) => $matchingCategory->products)
                 ->unique('id')
-                ->take(4)
                 ->values());
 
             return $category;
@@ -94,10 +97,32 @@ Route::get('/product/{product}', function ($product) {
     $product = Product::query()
         ->where('is_active', true)
         ->whereHas('business', fn (Builder $query) => $query->where('status', 'active'))
+        ->with([
+            'business:id,name,business_type,address,phone,location_name',
+            'category:id,name,icon,icon_url',
+            'inventories.outlet:id,name,location_name,address,status',
+        ])
         ->findOrFail($product);
 
     return view('public.product.show', compact('product'));
 })->name('product.show');
+
+Route::get('/product/{product}/photo', function (Product $product) {
+    abort_unless($product->is_active && $product->business?->status === 'active' && $product->image, 404);
+
+    $disk = Storage::disk($product->image_disk ?: 'public');
+    $stream = $disk->readStream($product->image);
+
+    abort_if($stream === false, 404);
+
+    return response()->stream(function () use ($stream): void {
+        fpassthru($stream);
+        fclose($stream);
+    }, 200, [
+        'Content-Type' => $disk->mimeType($product->image) ?: 'application/octet-stream',
+        'Cache-Control' => 'no-cache, public, max-age=0',
+    ]);
+})->name('product.photo');
 
 Route::get('/login', function () {
     return view('auth.login');
@@ -140,7 +165,7 @@ Route::prefix('owner')->name('owner.')->group(function () {
         return redirect()->route('owner.products.index', ['edit' => $product]);
     })->name('products.edit');
 
-    Route::get('/products/{product}', function ($product) {
+    Route::get('/products/{product}', function (Product $product) {
         return view('owner.products.show', ['product' => $product]);
     })->name('products.show');
 
@@ -169,7 +194,7 @@ Route::prefix('owner')->name('owner.')->group(function () {
     })->name('ai.index');
 
     Route::get('/ai/store-analysis', function () {
-        return view('owner.ai.store-analysis');
+        return redirect()->route('owner.ai.floor-plans');
     })->name('ai.store-analysis');
 
     Route::get('/ai/floor-plans', function () {

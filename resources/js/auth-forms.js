@@ -34,6 +34,12 @@ function showAuthMessage(form, message) {
     container.classList.remove('hidden');
 }
 
+function clearAuthMessage(form) {
+    const container = form.querySelector('[data-auth-message]');
+    container.textContent = '';
+    container.classList.add('hidden');
+}
+
 function dashboardPathForUser(user) {
     const roles = user?.roles?.map((role) => role.name) || [];
 
@@ -50,6 +56,57 @@ function dashboardPathForUser(user) {
     return '/member';
 }
 
+export function moveMemberPublicBrand(destination) {
+    const brand = document.querySelector('[data-public-brand]');
+
+    if (!brand || !destination || destination.contains(brand)) {
+        return Promise.resolve();
+    }
+
+    const startingRect = brand.getBoundingClientRect();
+    destination.append(brand);
+    const destinationRect = brand.getBoundingClientRect();
+    const offsetX = startingRect.left - destinationRect.left;
+    const offsetY = startingRect.top - destinationRect.top;
+
+    if (Math.abs(offsetX) < 1 && Math.abs(offsetY) < 1) {
+        return Promise.resolve();
+    }
+
+    brand.style.transition = 'none';
+    brand.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+    brand.style.willChange = 'transform';
+    brand.getBoundingClientRect();
+
+    return new Promise((resolve) => {
+        let finished = false;
+        const finish = () => {
+            if (finished) {
+                return;
+            }
+
+            finished = true;
+            brand.removeEventListener('transitionend', onTransitionEnd);
+            brand.style.removeProperty('transition');
+            brand.style.removeProperty('transform');
+            brand.style.removeProperty('will-change');
+            resolve();
+        };
+        const onTransitionEnd = (event) => {
+            if (event.target === brand && event.propertyName === 'transform') {
+                finish();
+            }
+        };
+
+        brand.addEventListener('transitionend', onTransitionEnd);
+        requestAnimationFrame(() => {
+            brand.style.transition = 'transform 2000ms cubic-bezier(.22, 1, .36, 1)';
+            brand.style.transform = 'translate(0, 0)';
+        });
+        window.setTimeout(finish, 2050);
+    });
+}
+
 function bootAuthenticatedNavigation() {
     let session = getSession();
     if (session?.expiresAt && session.expiresAt <= Math.floor(Date.now() / 1000)) {
@@ -57,11 +114,32 @@ function bootAuthenticatedNavigation() {
         session = null;
     }
 
+    const roles = session?.user?.roles?.map((role) => role.name) || [];
+    const isSuperAdmin = roles.includes('super_admin');
+    const isMember = roles.includes('member');
+    const isOwner = roles.includes('owner');
+    const hasMemberAndOwnerAccess = isMember && roles.includes('owner');
+    const isMemberPublicHome = Boolean(document.querySelector('[data-member-public-home]'));
+
+    document.querySelectorAll('[data-role-owner-sidebar-access], [data-role-member-sidebar-access]').forEach((link) => {
+        link.style.display = hasMemberAndOwnerAccess ? 'flex' : 'none';
+    });
+
     document.querySelectorAll('[data-auth-guest]').forEach((element) => {
         element.classList.toggle('hidden', Boolean(session));
     });
     document.querySelectorAll('[data-authenticated-nav]').forEach((element) => {
-        element.classList.toggle('hidden', !session);
+        element.classList.toggle('hidden', !session || isSuperAdmin);
+    });
+    document.querySelectorAll('[data-auth-super-admin-profile]').forEach((element) => {
+        element.classList.toggle('hidden', !isSuperAdmin);
+        element.classList.toggle('flex', isSuperAdmin && element.classList.contains('items-center'));
+    });
+    document.querySelectorAll('[data-member-index-profile]').forEach((element) => {
+        element.classList.toggle('hidden', !isMember || !isMemberPublicHome);
+    });
+    document.querySelectorAll('[data-authenticated-nav] [data-auth-logout]').forEach((element) => {
+        element.style.display = isMember && isMemberPublicHome ? 'none' : '';
     });
 
     if (!session) {
@@ -73,51 +151,114 @@ function bootAuthenticatedNavigation() {
     });
     document.querySelectorAll('[data-session-dashboard]').forEach((link) => {
         link.href = dashboardPathForUser(session.user);
-        const isMember = session.user?.roles?.some((role) => role.name === 'member');
         link.textContent = isMember ? 'Dashboard Member' : 'Dashboard';
+        link.style.display = isMember && isMemberPublicHome ? 'none' : '';
     });
 
     document.querySelector('[data-home-guest-callout]')?.classList.add('hidden');
     document.querySelector('[data-home-authenticated-callout]')?.classList.remove('hidden');
 
-    const hasMemberRole = session.user?.roles?.some((role) => role.name === 'member');
-    const sidebar = document.querySelector('[data-member-public-sidebar]');
+    const publicSidebars = document.querySelectorAll('[data-member-public-sidebar]');
+    const sidebar = publicSidebars[isOwner ? 1 : 0];
     const content = document.querySelector('[data-public-content]');
 
-    const isMemberPublicHome = Boolean(document.querySelector('[data-member-public-home]'));
-
-    if (hasMemberRole && sidebar && content && !isMemberPublicHome) {
+    if ((isMember || isOwner) && sidebar && content && isMemberPublicHome) {
         sidebar.classList.remove('hidden');
+        document.documentElement.classList.add('member-public-sidebar-active');
         content.classList.add('lg:pl-72');
-        document.querySelector('[data-member-sidebar-trigger]')?.classList.remove('hidden');
+        const sidebarTrigger = document.querySelector('[data-member-sidebar-trigger]');
+        sidebarTrigger?.classList.remove('hidden');
+        sidebarTrigger?.setAttribute('aria-expanded', 'true');
+        sidebarTrigger?.setAttribute('aria-label', 'Tutup sidebar');
+        sidebarTrigger?.setAttribute('title', 'Tutup sidebar');
         document.querySelector('[data-mobile-nav-toggle]')?.classList.add('hidden');
+
+        if (isMemberPublicHome) {
+            sidebar.classList.add('member-public-sidebar-enabled');
+            const brandSlot = sidebar.querySelector('[data-member-brand-slot]');
+            const sidebarDrawer = sidebar.querySelector('[data-sidebar-drawer]');
+            const sidebarIsOpenByDefault = false;
+
+            document.documentElement.classList.toggle('member-public-sidebar-open', sidebarIsOpenByDefault);
+            document.documentElement.classList.toggle('member-public-sidebar-closed', !sidebarIsOpenByDefault);
+            sidebarDrawer?.classList.toggle('-translate-x-full', !sidebarIsOpenByDefault);
+            content.classList.toggle('lg:pl-72', sidebarIsOpenByDefault);
+            sidebarTrigger?.setAttribute('aria-expanded', String(sidebarIsOpenByDefault));
+            sidebarTrigger?.setAttribute('aria-label', sidebarIsOpenByDefault ? 'Tutup sidebar' : 'Buka sidebar');
+            sidebarTrigger?.setAttribute('title', sidebarIsOpenByDefault ? 'Tutup sidebar' : 'Buka sidebar');
+
+            if (sidebarIsOpenByDefault) {
+                moveMemberPublicBrand(brandSlot);
+            }
+        }
     }
 }
 
 function initializeAuthForm(form) {
+    let awaitingOtp = false;
+    const isRegistration = form.dataset.authForm === 'register';
+
+    form.querySelectorAll('[data-auth-toggle-password]').forEach((toggle) => {
+        toggle.addEventListener('click', () => {
+            const password = form.querySelector(`[name="${toggle.dataset.authTogglePassword}"]`);
+            if (!password) {
+                return;
+            }
+
+            const isVisible = password.type === 'password';
+            password.type = isVisible ? 'text' : 'password';
+            toggle.setAttribute('aria-label', isVisible ? 'Sembunyikan password' : 'Tampilkan password');
+            toggle.setAttribute('aria-pressed', String(isVisible));
+            toggle.querySelector('[data-password-eye]')?.classList.toggle('hidden', isVisible);
+            toggle.querySelector('[data-password-eye-slash]')?.classList.toggle('hidden', !isVisible);
+        });
+    });
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        clearAuthMessage(form);
         const submitButton = form.querySelector('[type="submit"]');
         submitButton.disabled = true;
         submitButton.textContent = 'Memproses…';
 
         try {
-            const body = Object.fromEntries(new FormData(form).entries());
-            const endpoint = form.dataset.authForm === 'register' ? '/auth/register' : '/auth/login';
+            const body = awaitingOtp
+                ? { email: form.querySelector('[name="email"]').value, otp: form.querySelector('[data-otp-input]').value }
+                : Object.fromEntries(new FormData(form).entries());
+            const endpoint = isRegistration ? (awaitingOtp ? '/auth/register/verify' : '/auth/register') : '/auth/login';
             const response = await apiRequest(endpoint, {
                 method: 'POST',
                 body: JSON.stringify(body),
                 authenticated: false,
             });
+            if (isRegistration && !awaitingOtp) {
+                awaitingOtp = true;
+                clearAuthMessage(form);
+                form.querySelector('[data-register-fields]').classList.add('hidden');
+                form.querySelectorAll('[data-register-fields] input').forEach((input) => { input.disabled = true; });
+                form.querySelector('[data-otp-panel]').classList.remove('hidden');
+                form.querySelector('[data-otp-email]').textContent = body.email;
+                submitButton.textContent = 'Verifikasi dan buat akun';
+                submitButton.disabled = false;
+                return;
+            }
             const session = saveSession(response.data);
-            const destination = form.dataset.authForm === 'register' ? '/' : destinationAfterLogin(session.user);
+            const destination = isRegistration ? '/' : destinationAfterLogin(session.user);
 
             window.location.assign(destination);
         } catch (error) {
             showAuthMessage(form, error.message || 'Tidak dapat masuk. Periksa kembali data yang diisi.');
             submitButton.disabled = false;
-            submitButton.textContent = form.dataset.authForm === 'register' ? 'Buat akun member' : 'Masuk';
+            submitButton.textContent = isRegistration ? (awaitingOtp ? 'Verifikasi dan buat akun' : 'Kirim kode verifikasi') : 'Masuk';
         }
+    });
+    form.querySelector('[data-otp-resend]')?.addEventListener('click', async () => {
+        clearAuthMessage(form);
+        awaitingOtp = false;
+        form.querySelector('[data-register-fields]').classList.remove('hidden');
+        form.querySelectorAll('[data-register-fields] input').forEach((input) => { input.disabled = false; });
+        form.querySelector('[data-otp-panel]').classList.add('hidden');
+        form.querySelector('[type="submit"]').click();
     });
 }
 

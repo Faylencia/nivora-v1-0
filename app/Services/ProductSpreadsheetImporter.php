@@ -43,7 +43,7 @@ class ProductSpreadsheetImporter
         }
 
         $categories = Category::query()
-            ->where(fn ($query) => $query->whereNull('business_id')->orWhere('business_id', $business->id))
+            ->whereNull('business_id')
             ->get()
             ->keyBy(fn (Category $category): string => mb_strtolower(trim($category->name)));
         $prepared = [];
@@ -82,6 +82,12 @@ class ProductSpreadsheetImporter
                 continue;
             }
             $seenSkus[$skuKey] = true;
+            $categoryKey = mb_strtolower(trim($data['category']));
+            if (! $categories->has($categoryKey)) {
+                $errors[] = 'Baris '.$line.': Kategori "'.$data['category'].'" tidak tersedia. Pilih kategori yang telah dibuat oleh Super Admin.';
+
+                continue;
+            }
             $prepared[] = [
                 'category' => trim($data['category']), 'sku' => $data['sku'], 'barcode' => ($data['barcode'] ?? '') ?: null,
                 'name' => $data['name'], 'description' => ($data['description'] ?? '') ?: null,
@@ -102,12 +108,8 @@ class ProductSpreadsheetImporter
             foreach ($prepared as $row) {
                 $initialStock = $row['initial_stock'];
                 $minimumStock = $row['minimum_stock'];
-                $categoryKey = mb_strtolower($row['category']);
+                $categoryKey = mb_strtolower(trim($row['category']));
                 $category = $categories->get($categoryKey);
-                if (! $category) {
-                    $category = $business->categories()->firstOrCreate(['name' => $row['category']]);
-                    $categories->put($categoryKey, $category);
-                }
                 $row['category_id'] = $category->id;
                 unset($row['initial_stock'], $row['minimum_stock']);
                 unset($row['category']);

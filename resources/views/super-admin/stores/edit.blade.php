@@ -22,6 +22,10 @@
                 <div class="sm:col-span-2">
                     <x-input label="Alamat" name="address" :value="$store->address" />
                 </div>
+                <div class="sm:col-span-2">
+                    <x-input label="Link lokasi Google Maps" name="maps_url" type="url" :value="$store->maps_url" placeholder="https://maps.app.goo.gl/..." />
+                    <p class="mt-1 text-xs text-[#7b8299]">Tempel tautan Bagikan dari Google Maps agar lokasi toko bisa dibuka langsung.</p>
+                </div>
             </div>
             <div class="mt-6 rounded-2xl bg-[#f7f9ff] p-4">
                 <p class="text-sm font-semibold text-[#1f2544]">Owner yang terhubung</p>

@@ -27,16 +27,54 @@ class ProductResource extends JsonResource
             'selling_price' => $this->selling_price,
             'unit' => $this->unit,
             'image' => $this->image,
-            'image_url' => $this->image
-                ? (Str::startsWith($this->image, ['http://', 'https://', '/'])
-                    ? $this->image
-                    : (config('filesystems.disks.public.driver') === 'local'
-                        ? '/storage/'.ltrim($this->image, '/')
-                        : Storage::disk('public')->url($this->image)))
-                : null,
+            'image_disk' => $this->image_disk ?: 'public',
+            'image_url' => $this->imageUrl(),
+            'image_urls' => $this->imageUrls(),
             'is_active' => $this->is_active,
             'category' => new CategoryResource($this->whenLoaded('category')),
             'inventories' => InventoryResource::collection($this->whenLoaded('inventories')),
         ];
+    }
+
+    private function imageUrl(): ?string
+    {
+        if (! $this->image) {
+            return null;
+        }
+
+        if (Str::startsWith($this->image, ['http://', 'https://', '/'])) {
+            return $this->image;
+        }
+
+        $disk = $this->image_disk ?: 'public';
+        if (config('filesystems.disks.'.$disk.'.driver') === 'local') {
+            return '/storage/'.ltrim($this->image, '/');
+        }
+
+        return Storage::disk($disk)->url($this->image);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function imageUrls(): array
+    {
+        $paths = $this->images ?: ($this->image ? [$this->image] : []);
+
+        return collect($paths)
+            ->map(function (string $path): ?string {
+                if (Str::startsWith($path, ['http://', 'https://', '/'])) {
+                    return $path;
+                }
+
+                $disk = $this->image_disk ?: 'public';
+
+                return config('filesystems.disks.'.$disk.'.driver') === 'local'
+                    ? '/storage/'.ltrim($path, '/')
+                    : Storage::disk($disk)->url($path);
+            })
+            ->filter()
+            ->values()
+            ->all();
     }
 }

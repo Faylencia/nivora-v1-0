@@ -1,0 +1,12 @@
+*   [33m5932228[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Resolve merge conflicts and merge updates
+[31m|[m[32m\[m  
+[31m|[m * [33m997f9f7[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Initial commit Nivora
+[31m|[m * [33m8c32ff6[m fix: harden AI floor plan coordinate access and validation messages
+[31m|[m * [33mee507c2[m fix: improve AI floor plan input hints validation and conflict reporting
+[31m|[m * [33mf4f1e66[m fix: avoid redeclaring readonly ApiController properties in AiStoreFloorPlanController
+[31m|[m * [33m1a4fbf4[m fix: initialize inherited ApiController dependencies in AiStoreFloorPlanController
+[31m|[m * [33m2ca7dbf[m feat: AI store floor plan generator and advisor integration
+[31m|[m * [33mb6d8ede[m Add files via upload
+* [32m|[m [33m72610ce[m Backup perubahan lokal
+[32m|[m[32m/[m  
+* [33m867d8f9[m Penambahan fitur dan sedikit rombak pada tampilan

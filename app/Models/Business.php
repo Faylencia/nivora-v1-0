@@ -17,6 +17,7 @@ class Business extends Model
         'business_type',
         'phone',
         'address',
+        'maps_url',
         'logo',
         'status',
     ];

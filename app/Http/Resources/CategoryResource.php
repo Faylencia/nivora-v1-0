@@ -14,6 +14,8 @@ class CategoryResource extends JsonResource
             'business_id' => $this->business_id,
             'name' => $this->name,
             'description' => $this->description,
+            'icon' => $this->icon ?: 'package',
+            'icon_url' => $this->icon_url,
         ];
     }
 }

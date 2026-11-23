@@ -49,6 +49,11 @@ function initializeBusinessDetail(root) {
             root.querySelector('[data-store-name]').textContent = business.name;
             root.querySelector('[data-store-type]').textContent = business.business_type || 'Bisnis lokal';
             root.querySelector('[data-store-address]').textContent = business.address || 'Alamat belum dicantumkan';
+            const mapsLink = root.querySelector('[data-store-maps]');
+            if (mapsLink && business.maps_url) {
+                mapsLink.href = business.maps_url;
+                mapsLink.classList.remove('hidden');
+            }
             const logo = root.querySelector('[data-store-logo]');
             if (business.logo && logo) {
                 logo.innerHTML = `<img src="${escapeHtml(business.logo)}" alt="Logo ${escapeHtml(business.name)}" class="h-full w-full object-cover" onload="this.nextElementSibling.classList.add('hidden')" onerror="this.remove()"><svg viewBox="0 0 24 24" class="h-9 w-9" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10.5 12 4l9 6.5M5 9.5V20h14V9.5M9 20v-6h6v6"/></svg>`;
@@ -63,7 +68,7 @@ function initializeBusinessDetail(root) {
 
             const outletContainer = root.querySelector('[data-store-outlets]');
             outletContainer.innerHTML = data.outlets.length ? data.outlets.map((outlet) => `
-                <article class="public-info-card"><span class="public-info-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5M5 9.5V20h14V9.5M9 20v-6h6v6"/></svg></span><div><h3>${escapeHtml(outlet.name)}</h3><p>${escapeHtml(outlet.address || 'Alamat belum dicantumkan')}</p><small>${escapeHtml(outlet.phone || 'Telepon belum tersedia')}</small></div></article>
+                <article class="public-info-card"><span class="public-info-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5M5 9.5V20h14V9.5M9 20v-6h6v6"/></svg></span><div><h3>${escapeHtml(outlet.name)}</h3><p>${escapeHtml(outlet.address || 'Alamat belum dicantumkan')}</p><small>${escapeHtml(outlet.phone || 'Telepon belum tersedia')}</small>${outlet.maps_url ? `<a class="public-map-link" href="${escapeHtml(outlet.maps_url)}" target="_blank" rel="noopener noreferrer">Buka lokasi di Google Maps <span aria-hidden="true">↗</span></a>` : ''}</div></article>
             `).join('') : '<div class="public-info-empty">Informasi lokasi toko belum tersedia.</div>';
 
             const promoContainer = root.querySelector('[data-store-promotions]');
@@ -107,15 +112,32 @@ function initializeProductDetail(root) {
                     </div>
                 `;
             }).join('') : '<p class="public-stock-empty">Stok belum tersedia.</p>';
+            const iconPaths = {
+                coffee: '<path d="M5 8h12l-1 12H7L5 8Z"/><path d="M17 10h1a2 2 0 1 1 0 4h-1M8 4v2m4-2v2"/>',
+                'bowl-hot': '<path d="M4 12h16l-2 7H6l-2-7Z"/><path d="M3 12a9 9 0 0 1 18 0M8 3v3m4-4v4m4-3v3"/>',
+                leaf: '<path d="M20 4c-8 0-14 3-14 10a6 6 0 0 0 6 6c7 0 10-6 8-16Z"/><path d="M4 21c3-5 7-8 12-11"/>',
+                closet: '<path d="m12 3 7 3-2 4-2-1v12H9V9l-2 1-2-4 7-3Z"/><path d="M12 4v3"/>',
+                brush: '<path d="m14 4 6 6M12 6l6 6M4 20l8-8 4 4-8 8H4v-4Z"/><path d="m3 21 2-2"/>',
+                'mobile-alt': '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 5h4m-3 13h2"/>',
+                'home-alt-2': '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/>',
+                package: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 3v9m8-4.5-8 4.5-8-4.5"/>',
+            };
+            const categoryIcon = iconPaths[data.category_icon] || iconPaths.package;
+            const categoryIconMarkup = `<svg data-product-category-fallback viewBox="0 0 24 24" aria-hidden="true">${categoryIcon}</svg>`;
+            const categoryPlaceholder = `<div class="public-product-photo-fallback${data.category_icon_url ? ' has-custom-icon' : ''}">${data.category_icon_url ? `<img src="${escapeHtml(data.category_icon_url)}" alt="" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')"><span class="hidden">${categoryIconMarkup}</span>` : categoryIconMarkup}<strong>${escapeHtml(data.category || 'Produk lokal')}</strong><small>Foto produk belum tersedia</small></div>`;
             const productPhoto = data.image_url
-                ? `<img src="${escapeHtml(data.image_url)}" alt="Foto ${escapeHtml(data.name)}" fetchpriority="high" decoding="async" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')"><svg class="hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v9m8-4.5-8 4.5-8-4.5"/></svg><a class="public-photo-zoom" href="${escapeHtml(data.image_url)}" target="_blank" rel="noopener">Lihat foto asli <span aria-hidden="true">↗</span></a>`
-                : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v9m8-4.5-8 4.5-8-4.5"/></svg>';
+                ? `<img src="${escapeHtml(data.image_url)}" alt="Foto ${escapeHtml(data.name)}" fetchpriority="high" decoding="async" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.nextElementSibling.classList.add('hidden'); this.parentElement.querySelector('.public-photo-label').textContent='Ikon kategori'"><div class="hidden">${categoryPlaceholder}</div><a class="public-photo-zoom" href="${escapeHtml(data.image_url)}" target="_blank" rel="noopener">Lihat foto asli <span aria-hidden="true">↗</span></a>`
+                : categoryPlaceholder;
+            const productImageUrls = data.image_urls?.length ? data.image_urls : (data.image_url ? [data.image_url] : []);
+            const productPhotoThumbnails = productImageUrls.length > 1
+                ? `<div data-public-product-thumbnails class="absolute bottom-3 right-3 flex gap-1.5">${productImageUrls.map((url, index) => `<button type="button" data-public-product-photo="${index}" aria-label="Lihat foto ${index + 1}" class="h-10 w-10 overflow-hidden rounded-lg border-2 border-white bg-white shadow ${url === data.image_url ? 'ring-2 ring-[#687EFF]' : ''}"><img src="${escapeHtml(url)}" alt="" class="h-full w-full object-cover"></button>`).join('')}</div>`
+                : '';
 
             root.querySelector('[data-product-detail-content]').innerHTML = `
                 <a href="/business/${Number(data.business.id)}" class="public-product-back inline-flex items-center gap-2 text-sm font-semibold"><span aria-hidden="true">←</span> ${escapeHtml(data.business.name)}</a>
                 <article class="public-product-detail-card mt-5 overflow-hidden rounded-[28px] border bg-white">
                     <div class="grid md:grid-cols-[minmax(0,1.02fr)_minmax(0,.98fr)]">
-                        <div class="public-product-detail-photo">${productPhoto}<span class="public-photo-label">Foto produk</span></div>
+                        <div class="public-product-detail-photo">${productPhoto}${productPhotoThumbnails}<span class="public-photo-label">${data.image_url ? 'Foto produk' : 'Ikon kategori'}</span></div>
                         <div class="flex flex-col p-5 sm:p-7 lg:p-9">
                             <div class="flex flex-wrap items-center gap-2"><span class="public-product-category">${escapeHtml(data.category || 'Produk lokal')}</span><span class="public-product-state ${totalStock > 0 ? 'is-available' : 'is-empty'}"><i></i>${totalStock > 0 ? 'Tersedia' : 'Stok habis'}</span></div>
                             <h1 class="mt-4 text-3xl font-semibold leading-tight tracking-tight text-[#1f2544] sm:text-4xl">${escapeHtml(data.name)}</h1>
@@ -127,6 +149,20 @@ function initializeProductDetail(root) {
                     </div>
                 </article>
             `;
+            root.querySelector('[data-public-product-thumbnails]')?.addEventListener('click', (event) => {
+                const choice = event.target.closest('[data-public-product-photo]');
+                const selectedImageUrl = productImageUrls[Number(choice?.dataset.publicProductPhoto)];
+                const image = root.querySelector('.public-product-detail-photo > img');
+                if (!choice || !selectedImageUrl || !image) {
+                    return;
+                }
+                image.src = selectedImageUrl;
+                root.querySelector('.public-photo-zoom')?.setAttribute('href', selectedImageUrl);
+                root.querySelectorAll('[data-public-product-photo]').forEach((button) => {
+                    button.classList.toggle('ring-2', button === choice);
+                    button.classList.toggle('ring-[#687EFF]', button === choice);
+                });
+            });
             root.querySelector('[data-product-detail-loading]').classList.add('hidden');
             root.querySelector('[data-product-detail-content]').classList.remove('hidden');
         })
@@ -530,7 +566,7 @@ function initializeSuperAdminStores(root) {
             const business = JSON.parse(editButton.dataset.business);
             editForm.reset();
             editForm.querySelector('[data-store-form-message]').classList.add('hidden');
-            ['name', 'location_name', 'business_type', 'phone', 'address', 'status'].forEach((key) => {
+            ['name', 'location_name', 'business_type', 'phone', 'address', 'maps_url', 'status'].forEach((key) => {
                 editForm.elements.namedItem(key).value = business[key] || (key === 'status' ? 'active' : '');
             });
             editForm.dataset.businessId = String(business.id);
@@ -890,10 +926,9 @@ function initializeSuperAdminUserEdit(form) {
 function initializeSuperAdminCategoryForm(form) {
     const message = form.querySelector('[data-admin-category-message]');
     const isCreate = form.hasAttribute('data-super-admin-category-create');
-    const categoryId = Number(form.dataset.superAdminCategoryEdit || 0);
-
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        const categoryId = Number(form.dataset.superAdminCategoryEdit || 0);
         const submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
         try {
@@ -919,8 +954,8 @@ function initializeSuperAdminCategoryForm(form) {
 
 function initializeSuperAdminCategories(root) {
     const createForm = document.getElementById('category-create-modal')?.querySelector('[data-super-admin-category-create]');
-    const editForm = root.querySelector('[data-super-admin-category-edit]');
     const editModal = document.getElementById('category-edit-modal');
+    const editForm = editModal?.querySelector('[data-super-admin-category-edit]');
     const pageMessage = root.querySelector('[data-admin-categories-message]');
 
     root.addEventListener('click', async (event) => {
@@ -954,8 +989,13 @@ function initializeSuperAdminCategories(root) {
             return;
         }
 
+        if (!editForm || !editModal) {
+            return;
+        }
+
         editForm.elements.namedItem('name').value = editButton.dataset.categoryName || '';
         editForm.elements.namedItem('description').value = editButton.dataset.categoryDescription || '';
+        editForm.elements.namedItem('icon_url').value = editButton.dataset.categoryIconUrl || '';
         editForm.dataset.superAdminCategoryEdit = editButton.dataset.editCategory;
         editForm.querySelector('[data-admin-category-message]').classList.add('hidden');
         editModal.classList.remove('hidden');

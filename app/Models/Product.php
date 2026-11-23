@@ -25,6 +25,8 @@ class Product extends Model
         'selling_price',
         'unit',
         'image',
+        'images',
+        'image_disk',
         'is_active',
     ];
 
@@ -32,6 +34,7 @@ class Product extends Model
         'purchase_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
         'is_active' => 'boolean',
+        'images' => 'array',
     ];
 
     public function business(): BelongsTo

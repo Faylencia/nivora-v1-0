@@ -1,8 +1,9 @@
-import { apiMessage, apiRequest, escapeHtml, formatRupiah, getSession, pagedItems, requireSession } from './nivora-api';
+import { apiMessage, apiRequest, escapeHtml, formatRupiah, pagedItems, requireSession } from './nivora-api';
 
-export function bindPhotoDropzone(root, initialPhoto = null) {
+export function bindPhotoDropzone(root, initialPhoto = null, initialPhotos = []) {
     const input = root.querySelector('[data-product-photo]');
     const preview = root.querySelector('[data-photo-preview]');
+    const previewList = root.querySelector('[data-photo-preview-list]');
     const empty = root.querySelector('[data-photo-empty]');
     const changeHint = root.querySelector('[data-photo-change]');
     const removePhoto = root.querySelector('[data-remove-product-photo]');
@@ -11,7 +12,51 @@ export function bindPhotoDropzone(root, initialPhoto = null) {
         return { showPhoto: () => {} };
     }
 
-    let objectUrl = null;
+    let objectUrls = [];
+    let selectedFiles = [];
+    let savedPhotos = [...initialPhotos];
+    const clearObjectUrls = () => {
+        objectUrls.forEach((url) => URL.revokeObjectURL(url));
+        objectUrls = [];
+    };
+
+    const renderPhotoList = () => {
+        if (!previewList) {
+            return;
+        }
+
+        previewList.replaceChildren();
+        const photos = [
+            ...savedPhotos.map((url) => ({ url, label: 'Foto tersimpan' })),
+            ...selectedFiles.map((file) => {
+                const url = URL.createObjectURL(file);
+                objectUrls.push(url);
+                return { url, label: file.name };
+            }),
+        ];
+        previewList.classList.toggle('hidden', photos.length === 0);
+        previewList.classList.toggle('flex', photos.length > 0);
+        if (photos.length > 0) {
+            const count = document.createElement('p');
+            count.className = 'w-full text-xs font-semibold text-[#59617d]';
+            count.textContent = `Preview ${photos.length} foto`;
+            previewList.append(count);
+        }
+        photos.forEach(({ url, label }) => {
+            const item = document.createElement('div');
+            item.className = 'flex items-center gap-2 rounded-xl border border-[#e4e8f4] bg-white p-2';
+            const image = document.createElement('img');
+            image.src = url;
+            image.alt = '';
+            image.className = 'h-12 w-12 rounded-lg object-cover';
+            const caption = document.createElement('span');
+            caption.className = 'max-w-48 truncate text-xs text-[#59617d]';
+            caption.textContent = label;
+            item.append(image, caption);
+            previewList.append(item);
+        });
+    };
+
     const showPhoto = (source) => {
         preview.classList.toggle('hidden', !source);
         empty.classList.toggle('hidden', Boolean(source));
@@ -23,25 +68,33 @@ export function bindPhotoDropzone(root, initialPhoto = null) {
         }
     };
 
-    const updateFromFile = (file) => {
-        if (objectUrl) {
-            URL.revokeObjectURL(objectUrl);
-            objectUrl = null;
+    const updateFromFiles = (files, append = false) => {
+        clearObjectUrls();
+        if (removePhoto?.checked) {
+            savedPhotos = [...initialPhotos];
         }
-
-        if (!file) {
-            showPhoto(initialPhoto);
-            return;
+        const candidates = [...(append ? selectedFiles : []), ...files.filter((file) => file.type.startsWith('image/'))];
+        selectedFiles = candidates
+            .filter((file, index, collection) => collection.findIndex((candidate) => (
+                candidate.name === file.name && candidate.size === file.size && candidate.lastModified === file.lastModified
+            )) === index)
+            .slice(0, 5);
+        const transfer = new DataTransfer();
+        selectedFiles.forEach((file) => transfer.items.add(file));
+        input.files = transfer.files;
+        const firstFile = selectedFiles[0];
+        const firstPreview = firstFile ? URL.createObjectURL(firstFile) : initialPhoto;
+        if (firstFile) {
+            objectUrls.push(firstPreview);
         }
-
-        objectUrl = URL.createObjectURL(file);
-        showPhoto(objectUrl);
+        showPhoto(firstPreview);
+        renderPhotoList();
         if (removePhoto) {
             removePhoto.checked = false;
         }
     };
 
-    input.addEventListener('change', () => updateFromFile(input.files?.[0] || null));
+    input.addEventListener('change', () => updateFromFiles(Array.from(input.files || []), true));
     root.addEventListener('dragover', (event) => {
         event.preventDefault();
         root.classList.add('border-[#536dfe]', 'bg-[#eef1ff]');
@@ -54,20 +107,26 @@ export function bindPhotoDropzone(root, initialPhoto = null) {
     root.addEventListener('drop', (event) => {
         event.preventDefault();
         root.classList.remove('border-[#536dfe]', 'bg-[#eef1ff]');
-        const file = event.dataTransfer?.files?.[0];
-        if (!file || !file.type.startsWith('image/')) {
+        const files = Array.from(event.dataTransfer?.files || []).filter((file) => file.type.startsWith('image/')).slice(0, 5);
+        if (files.length === 0) {
             return;
         }
 
-        const transfer = new DataTransfer();
-        transfer.items.add(file);
-        input.files = transfer.files;
-        updateFromFile(file);
+        updateFromFiles(files, true);
     });
 
     showPhoto(initialPhoto);
+    renderPhotoList();
 
-    return { showPhoto };
+    return {
+        showPhoto(source) {
+            selectedFiles = [];
+            clearObjectUrls();
+            savedPhotos = source ? [...initialPhotos] : [];
+            renderPhotoList();
+            showPhoto(source);
+        },
+    };
 }
 
 function initializeProductList(root) {
@@ -86,9 +145,6 @@ function initializeProductList(root) {
         count: root.querySelector('[data-products-count]'),
         footer: root.querySelector('[data-products-footer]'),
         footerCount: root.querySelector('[data-products-footer-count]'),
-        importButton: root.querySelector('[data-import-products]'),
-        importFile: root.querySelector('[data-import-products-file]'),
-        templateButton: root.querySelector('[data-download-product-template]'),
     };
     const state = { products: [], outlets: [], inventory: [] };
 
@@ -184,57 +240,6 @@ function initializeProductList(root) {
 
     elements.search.addEventListener('input', renderProducts);
     elements.outlet.addEventListener('change', () => loadInventory().catch((error) => showAlert(apiMessage(error), true)));
-    elements.importButton?.addEventListener('click', () => elements.importFile?.click());
-    elements.importFile?.addEventListener('change', async () => {
-        const file = elements.importFile.files?.[0];
-        if (!file) {
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append('file', file);
-        elements.importButton.disabled = true;
-        elements.importButton.textContent = 'Mengimpor…';
-        try {
-            const response = await apiRequest('/products/import', { method: 'POST', body: formData });
-            showAlert(response.message || `${response.data?.imported || 0} produk berhasil diimpor.`);
-            await loadData();
-        } catch (error) {
-            showAlert(apiMessage(error), true);
-        } finally {
-            elements.importButton.disabled = false;
-            elements.importButton.innerHTML = '<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 14v5h14v-5"/></svg>Impor Excel';
-            elements.importFile.value = '';
-        }
-    });
-    elements.templateButton?.addEventListener('click', async () => {
-        const session = getSession();
-        if (!session?.token) {
-            showAlert('Sesi login tidak ditemukan. Silakan masuk kembali.', true);
-            return;
-        }
-
-        try {
-            const headers = new Headers({ Accept: 'text/csv' });
-            headers.set('Authorization', `Bearer ${session.token}`);
-            if (session.businessId) {
-                headers.set('X-Business-ID', String(session.businessId));
-            }
-            const response = await fetch('/api/v1/products/import-template', { headers, credentials: 'same-origin' });
-            if (!response.ok) {
-                throw new Error('Template produk tidak dapat diunduh.');
-            }
-            const blob = await response.blob();
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = 'template-impor-produk.csv';
-            link.click();
-            URL.revokeObjectURL(url);
-        } catch (error) {
-            showAlert(error.message || 'Template produk tidak dapat diunduh.', true);
-        }
-    });
     elements.table.addEventListener('click', async (event) => {
         const editButton = event.target.closest('[data-product-edit-modal]');
         if (editButton) {
@@ -277,10 +282,8 @@ function initializeProductCreate(root) {
     }
 
     const form = root.querySelector('[data-product-form]');
-    const categoryForm = root.querySelector('[data-category-form]');
     const categorySelect = root.querySelector('[data-product-category]');
     const outletSelect = root.querySelector('[data-product-outlet]');
-    const categoryPanel = root.querySelector('[data-category-panel]');
     const state = { outlets: [] };
     const photoDropzone = root.querySelector('[data-photo-dropzone]');
     const photoPreview = bindPhotoDropzone(photoDropzone);
@@ -294,8 +297,6 @@ function initializeProductCreate(root) {
             form.querySelector('[data-product-photo]').value = '';
             photoPreview.showPhoto(null);
             root.querySelector('[data-product-message]')?.classList.add('hidden');
-            categoryPanel.classList.add('hidden');
-            categoryForm.reset();
         };
 
         document.querySelectorAll('[data-open-product-create]').forEach((button) => {
@@ -331,7 +332,11 @@ function initializeProductCreate(root) {
             state.outlets = pagedItems(outletsResponse).filter((outlet) => outlet.status === 'active');
             categorySelect.innerHTML = categories.length
                 ? `<option value="">Pilih kategori</option>${categories.map((category) => `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join('')}`
-                : '<option value="">Buat kategori terlebih dahulu</option>';
+                : '<option value="">Belum ada kategori dari Super Admin</option>';
+
+            if (categories.length === 0) {
+                showMessage('Belum ada kategori produk. Hubungi Super Admin untuk menambahkan kategori terlebih dahulu.', true);
+            }
             outletSelect.innerHTML = state.outlets.map((outlet) => `<option value="${outlet.id}">${escapeHtml(outlet.name)}</option>`).join('');
 
             if (state.outlets.length === 0) {
@@ -342,36 +347,6 @@ function initializeProductCreate(root) {
             showMessage(apiMessage(error), true);
         }
     };
-
-    root.querySelectorAll('[data-toggle-category]').forEach((button) => {
-        button.addEventListener('click', () => categoryPanel.classList.toggle('hidden'));
-    });
-
-    categoryForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const submitButton = categoryForm.querySelector('[type="submit"]');
-        const values = Object.fromEntries(new FormData(categoryForm).entries());
-        submitButton.disabled = true;
-
-        try {
-            const response = await apiRequest('/categories', {
-                method: 'POST',
-                body: JSON.stringify({ name: values.name.trim(), description: values.description.trim() || null }),
-            });
-            const category = response.data;
-            const option = new Option(category.name, category.id, true, true);
-            categorySelect.add(option);
-            categoryForm.reset();
-            categoryPanel.classList.add('hidden');
-            showMessage('Kategori berhasil dibuat.');
-        } catch (error) {
-            const message = root.querySelector('[data-category-message]');
-            message.textContent = apiMessage(error);
-            message.classList.remove('hidden');
-        } finally {
-            submitButton.disabled = false;
-        }
-    });
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();

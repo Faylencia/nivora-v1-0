@@ -56,6 +56,7 @@ class MemberDirectoryController extends ApiController
                 'business_type' => $business->business_type,
                 'phone' => $business->phone,
                 'address' => $business->address,
+                'maps_url' => $business->maps_url,
                 'logo' => $this->publicImageUrl($business->logo),
             ],
             'locations' => $locations->map(fn (Business $location): array => [
@@ -63,6 +64,7 @@ class MemberDirectoryController extends ApiController
                 'business_id' => $location->id,
                 'name' => $location->locationName(),
                 'address' => $location->address,
+                'maps_url' => $location->maps_url,
                 'phone' => $location->phone,
                 'status' => $location->status,
             ])->values(),
@@ -71,13 +73,14 @@ class MemberDirectoryController extends ApiController
                 'business_id' => $location->id,
                 'name' => $location->locationName(),
                 'address' => $location->address,
+                'maps_url' => $location->maps_url,
                 'phone' => $location->phone,
                 'status' => $location->status,
             ])->values(),
             'products' => $products->map(fn ($product): array => [
                 'id' => $product->id,
                 'name' => $product->name,
-                'image_url' => $this->publicImageUrl($product->image),
+                'image_url' => $this->publicProductImage($product->image, $product->image_disk ?: 'public'),
                 'description' => $product->description,
                 'category' => $product->category?->name,
                 'selling_price' => $product->selling_price,
@@ -105,15 +108,21 @@ class MemberDirectoryController extends ApiController
         $product = Product::query()->whereKey($product)
             ->where('is_active', true)
             ->whereHas('business', fn (Builder $query) => $query->where('status', 'active'))
-            ->with(['business:id,name,business_type,address,phone,location_name', 'category:id,name', 'inventories.outlet:id,name,location_name,address,status'])
+            ->with(['business:id,name,business_type,address,phone,location_name', 'category:id,name,icon,icon_url', 'inventories.outlet:id,name,location_name,address,status'])
             ->firstOrFail();
 
         return $this->success([
             'id' => $product->id,
             'name' => $product->name,
-            'image_url' => $this->publicImageUrl($product->image),
+            'image_url' => $this->publicProductImage($product->image, $product->image_disk ?: 'public'),
+            'image_urls' => collect($product->images ?: ($product->image ? [$product->image] : []))
+                ->map(fn (string $path): ?string => $this->publicProductImage($path, $product->image_disk ?: 'public'))
+                ->filter()
+                ->values(),
             'description' => $product->description,
             'category' => $product->category?->name,
+            'category_icon' => $product->category?->icon ?: 'package',
+            'category_icon_url' => $product->category?->icon_url,
             'selling_price' => $product->selling_price,
             'unit' => $product->unit,
             'business' => $product->business,
@@ -129,18 +138,44 @@ class MemberDirectoryController extends ApiController
         ], 'Detail produk dan stok per outlet.');
     }
 
-    private function publicImageUrl(?string $path): ?string
+    private function publicImageUrl(?string $path, string $disk = 'public'): ?string
     {
         if (! $path) {
             return null;
         }
 
-        if (Str::startsWith($path, ['http://', 'https://', '/'])) {
+        if (Str::startsWith($path, ['http://', 'https://'])) {
             return $path;
         }
 
-        return config('filesystems.disks.public.driver') === 'local'
+        return config('filesystems.disks.'.$disk.'.driver') === 'local'
             ? '/storage/'.ltrim($path, '/')
-            : Storage::disk('public')->url($path);
+            : Storage::disk($disk)->url($path);
+    }
+
+    private function publicProductImage(?string $path, string $disk = 'public'): ?string
+    {
+        if (! $path || Str::startsWith($path, ['http://', 'https://'])) {
+            return $path;
+        }
+
+        $storagePath = Str::startsWith($path, '/storage/')
+            ? Str::after($path, '/storage/')
+            : ltrim($path, '/');
+        $storage = Storage::disk($disk);
+
+        if ($storage->exists($storagePath)) {
+            $mimeType = $storage->mimeType($storagePath) ?: 'application/octet-stream';
+
+            return 'data:'.$mimeType.';base64,'.base64_encode($storage->get($storagePath));
+        }
+
+        if (Str::startsWith($path, '/')) {
+            return $path;
+        }
+
+        return config('filesystems.disks.'.$disk.'.driver') === 'local'
+            ? '/storage/'.$storagePath
+            : $storage->url($storagePath);
     }
 }

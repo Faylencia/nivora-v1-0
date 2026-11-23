@@ -31,6 +31,8 @@ class StoreProductRequest extends FormRequest
             'unit' => ['nullable', 'string', 'max:30'],
             'image' => ['nullable', 'string', 'max:255'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+            'photos' => ['nullable', 'array', 'max:5'],
+            'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
             'is_active' => ['nullable', 'boolean'],
             'business_id' => ['nullable', 'integer', 'exists:businesses,id', 'required_with:initial_stock'],
             'initial_stock' => ['nullable', 'integer', 'min:0', 'required_with:business_id'],

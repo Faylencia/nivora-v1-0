@@ -16,6 +16,7 @@ class BusinessResource extends JsonResource
             'business_type' => $this->business_type,
             'phone' => $this->phone,
             'address' => $this->address,
+            'maps_url' => $this->maps_url,
             'logo' => $this->logo,
             'status' => $this->status,
             'created_at' => $this->created_at,

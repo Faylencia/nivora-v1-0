@@ -44,12 +44,12 @@ class ProductImportController extends ApiController
     {
         $business = $this->business($request);
         $categories = Category::query()
-            ->where(fn ($query) => $query->whereNull('business_id')->orWhere('business_id', $business->id))
+            ->whereNull('business_id')
             ->orderBy('name')
             ->get();
 
         if ($categories->isEmpty()) {
-            throw ValidationException::withMessages(['file' => 'Buat setidaknya satu kategori produk sebelum mengunduh data contoh.']);
+            throw ValidationException::withMessages(['file' => 'Hubungi Super Admin untuk menambahkan kategori sebelum mengunduh data contoh.']);
         }
 
         return response()->streamDownload(function () use ($business, $categories): void {

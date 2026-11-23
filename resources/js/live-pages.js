@@ -430,7 +430,7 @@ function initializeBusinessProfile(root) {
     const submit = form.querySelector('[type="submit"]');
 
     apiRequest('/business').then(({ data }) => {
-        for (const field of ['name', 'location_name', 'business_type', 'phone', 'address']) {
+        for (const field of ['name', 'location_name', 'business_type', 'phone', 'address', 'maps_url']) {
             const input = form.elements.namedItem(field);
             if (input) {
                 input.value = data[field] || '';
@@ -439,6 +439,12 @@ function initializeBusinessProfile(root) {
         root.querySelector('[data-profile-business-name]').textContent = data.name || 'Nama bisnis belum diatur';
         root.querySelector('[data-profile-business-type]').textContent = data.business_type || 'Bidang usaha belum diatur';
         root.querySelector('[data-profile-location-name]').textContent = data.location_name || 'Lokasi belum diatur';
+        const mapsLink = root.querySelector('[data-profile-maps]');
+        mapsLink?.classList.toggle('hidden', !data.maps_url);
+        mapsLink?.classList.toggle('inline-flex', Boolean(data.maps_url));
+        if (mapsLink && data.maps_url) {
+            mapsLink.href = data.maps_url;
+        }
         root.querySelector('[data-business-loading]')?.classList.add('hidden');
         form.classList.remove('hidden');
     }).catch((error) => {
@@ -460,6 +466,12 @@ function initializeBusinessProfile(root) {
             root.querySelector('[data-profile-business-name]').textContent = body.name || 'Nama bisnis belum diatur';
             root.querySelector('[data-profile-business-type]').textContent = body.business_type || 'Bidang usaha belum diatur';
             root.querySelector('[data-profile-location-name]').textContent = body.location_name || 'Lokasi belum diatur';
+            const mapsLink = root.querySelector('[data-profile-maps]');
+            mapsLink?.classList.toggle('hidden', !body.maps_url);
+            mapsLink?.classList.toggle('inline-flex', Boolean(body.maps_url));
+            if (mapsLink && body.maps_url) {
+                mapsLink.href = body.maps_url;
+            }
             setAlert(root, response.message || 'Profil bisnis diperbarui.', false);
         } catch (error) {
             setAlert(root, apiMessage(error));
@@ -490,11 +502,45 @@ function initializeProductDetail(root) {
     apiRequest(`/products/${encodeURIComponent(productId)}`).then(({ data }) => {
         const photo = root.querySelector('[data-product-photo]');
         const photoPlaceholder = root.querySelector('[data-product-photo-empty]');
+        const photoLabel = root.querySelector('[data-product-photo-label]');
+        const categoryIcon = root.querySelector('[data-product-category-icon]');
+        const categoryIconImage = root.querySelector('[data-product-category-icon-image]');
+        const categoryIconPaths = {
+            coffee: '<path d="M5 8h12l-1 12H7L5 8Z"/><path d="M17 10h1a2 2 0 1 1 0 4h-1M8 4v2m4-2v2"/>',
+            'bowl-hot': '<path d="M4 12h16l-2 7H6l-2-7Z"/><path d="M3 12a9 9 0 0 1 18 0M8 3v3m4-4v4m4-3v3"/>',
+            leaf: '<path d="M20 4c-8 0-14 3-14 10a6 6 0 0 0 6 6c7 0 10-6 8-16Z"/><path d="M4 21c3-5 7-8 12-11"/>',
+            closet: '<path d="m12 3 7 3-2 4-2-1v12H9V9l-2 1-2-4 7-3Z"/><path d="M12 4v3"/>',
+            brush: '<path d="m14 4 6 6M12 6l6 6M4 20l8-8 4 4-8 8H4v-4Z"/><path d="m3 21 2-2"/>',
+            'mobile-alt': '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 5h4m-3 13h2"/>',
+            'home-alt-2': '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/>',
+            package: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 3v9m8-4.5-8 4.5-8-4.5"/>',
+        };
+        const updatePhotoLabel = (label) => {
+            if (photoLabel) {
+                photoLabel.textContent = label;
+            }
+        };
         const showPhotoPlaceholder = () => {
             photo.classList.add('hidden');
             photo.removeAttribute('src');
             photoPlaceholder?.classList.remove('hidden');
+            updatePhotoLabel('Ikon kategori');
         };
+        const iconPath = categoryIconPaths[data.category?.icon] || categoryIconPaths.package;
+        if (categoryIcon) {
+            categoryIcon.innerHTML = iconPath;
+        }
+        if (data.category?.icon_url && categoryIconImage) {
+            categoryIconImage.onload = () => {
+                categoryIconImage.classList.remove('hidden');
+                categoryIcon?.classList.add('hidden');
+            };
+            categoryIconImage.onerror = () => {
+                categoryIconImage.classList.add('hidden');
+                categoryIcon?.classList.remove('hidden');
+            };
+            categoryIconImage.src = data.category.icon_url;
+        }
         if (data.image_url) {
             photo.onload = () => {
                 photo.classList.remove('hidden');
@@ -502,11 +548,31 @@ function initializeProductDetail(root) {
             };
             photo.onerror = showPhotoPlaceholder;
             photo.src = data.image_url;
+            updatePhotoLabel('Foto produk');
             if (photo.complete && photo.naturalWidth > 0) {
                 photo.onload();
             }
         } else {
             showPhotoPlaceholder();
+        }
+        const imageUrls = data.image_urls?.length ? data.image_urls : (data.image_url ? [data.image_url] : []);
+        const photoThumbnails = root.querySelector('[data-product-photo-thumbnails]');
+        if (photoThumbnails) {
+            photoThumbnails.innerHTML = imageUrls.map((url, index) => `<button type="button" data-product-photo-choice="${index}" aria-label="Lihat foto ${index + 1}" class="h-10 w-10 overflow-hidden rounded-lg border-2 border-white/70 bg-white shadow ${url === data.image_url ? 'ring-2 ring-[#687EFF]' : ''}"><img src="${escapeHtml(url)}" alt="" class="h-full w-full object-cover"></button>`).join('');
+            photoThumbnails.addEventListener('click', (event) => {
+                const choice = event.target.closest('[data-product-photo-choice]');
+                if (!choice || !imageUrls[Number(choice.dataset.productPhotoChoice)]) {
+                    return;
+                }
+
+                photo.src = imageUrls[Number(choice.dataset.productPhotoChoice)];
+                photo.classList.remove('hidden');
+                photoPlaceholder?.classList.add('hidden');
+                photoThumbnails.querySelectorAll('[data-product-photo-choice]').forEach((button) => {
+                    button.classList.toggle('ring-2', button === choice);
+                    button.classList.toggle('ring-[#687EFF]', button === choice);
+                });
+            });
         }
         root.querySelector('[data-product-name]').textContent = data.name;
         root.querySelector('[data-product-sku]').textContent = data.sku;
@@ -547,7 +613,7 @@ function initializeProductEdit(root, modal = false) {
         const product = productResponse.data;
         root.dataset.productBusinessId = String(product.business_id);
         const categories = categoriesResponse.data || [];
-        const photoPreview = bindPhotoDropzone(root.querySelector('[data-photo-dropzone]'), product.image_url || null);
+        const photoPreview = bindPhotoDropzone(root.querySelector('[data-photo-dropzone]'), product.image_url || null, product.image_urls || []);
         root.querySelector('[data-product-edit-title]')?.replaceChildren(document.createTextNode(product.name));
         categorySelect.innerHTML = categories.map((category) => `<option value="${category.id}" ${Number(category.id) === Number(product.category_id) ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('');
 
@@ -563,7 +629,7 @@ function initializeProductEdit(root, modal = false) {
         removePhoto?.closest('label')?.classList.toggle('hidden', !product.image);
         removePhoto?.addEventListener('change', () => {
             if (removePhoto.checked) {
-                form.elements.namedItem('photo').value = '';
+                form.querySelector('[data-product-photo]').value = '';
                 photoPreview.showPhoto(null);
             } else {
                 photoPreview.showPhoto(product.image_url || null);

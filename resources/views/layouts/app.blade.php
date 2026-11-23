@@ -29,6 +29,9 @@
             <div data-member-public-sidebar class="hidden">
                 @include('components.dashboard-sidebar', ['role' => 'member'])
             </div>
+            <div data-member-public-sidebar class="hidden">
+                @include('components.dashboard-sidebar', ['role' => 'owner'])
+            </div>
 
             <div data-public-content class="min-h-screen">
                 @include('components.navbar')

@@ -8,6 +8,7 @@ use App\Models\Business;
 use App\Models\Category;
 use App\Models\Role;
 use App\Models\User;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -161,6 +162,7 @@ class SuperAdminController extends ApiController
             'business_type' => ['required', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:2000'],
+            'maps_url' => ['nullable', 'url', 'max:2048', 'regex:~^https?://(?:(?:www\\.)?google\\.[a-z.]+/maps(?:/|\\?|$)|maps\\.google\\.[a-z.]+/|maps\\.app\\.goo\\.gl/|goo\\.gl/maps/)~i'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'photo' => ['nullable', 'image', 'max:3072'],
         ]);
@@ -186,6 +188,7 @@ class SuperAdminController extends ApiController
             'business_type' => ['sometimes', 'required', 'string', 'max:100'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'address' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'maps_url' => ['sometimes', 'nullable', 'url', 'max:2048', 'regex:~^https?://(?:(?:www\\.)?google\\.[a-z.]+/maps(?:/|\\?|$)|maps\\.google\\.[a-z.]+/|maps\\.app\\.goo\\.gl/|goo\\.gl/maps/)~i'],
             'status' => ['sometimes', 'required', Rule::in(['active', 'inactive'])],
             'photo' => ['sometimes', 'nullable', 'image', 'max:3072'],
             'remove_photo' => ['sometimes', 'boolean'],
@@ -236,7 +239,10 @@ class SuperAdminController extends ApiController
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'icon' => ['nullable', Rule::in(array_keys(Category::ICON_OPTIONS))],
+            'icon_url' => ['nullable', 'string', 'max:2048', $this->categoryIconUrlRule()],
         ]);
+        $data['icon'] = ($data['icon'] ?? null) ?: 'package';
         $duplicate = Category::query()->whereNull('business_id')->where('name', $data['name'])->exists();
         if ($duplicate) {
             return response()->json(['success' => false, 'message' => 'Nama kategori umum tersebut sudah digunakan.'], 409);
@@ -253,6 +259,8 @@ class SuperAdminController extends ApiController
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'icon' => ['sometimes', 'nullable', Rule::in(array_keys(Category::ICON_OPTIONS))],
+            'icon_url' => ['sometimes', 'nullable', 'string', 'max:2048', $this->categoryIconUrlRule()],
         ]);
         abort_if($data === [], 422, 'Masukkan setidaknya satu perubahan kategori.');
 
@@ -278,5 +286,29 @@ class SuperAdminController extends ApiController
         $category->delete();
 
         return $this->success(null, 'Kategori berhasil dihapus.');
+    }
+
+    private function categoryIconUrlRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (filter_var($value, FILTER_VALIDATE_URL) !== false && preg_match('/^https?:\/\//i', $value) === 1) {
+                return;
+            }
+
+            if (preg_match('/^data:image\/svg\+xml(?:;charset=[a-z0-9._-]+)?(?:;base64)?,/i', $value) !== 1) {
+                $fail('Kolom :attribute harus berupa URL HTTP/HTTPS atau data URI SVG yang valid.');
+
+                return;
+            }
+
+            $payload = substr($value, strpos($value, ',') + 1);
+            $svg = str_contains(strtolower(substr($value, 0, strpos($value, ','))), ';base64')
+                ? base64_decode($payload, true)
+                : rawurldecode($payload);
+
+            if (! is_string($svg) || preg_match('/<\s*svg(?:\s|>)/i', $svg) !== 1) {
+                $fail('Kolom :attribute harus berisi gambar SVG yang valid.');
+            }
+        };
     }
 }

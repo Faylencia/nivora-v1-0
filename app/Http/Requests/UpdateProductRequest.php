@@ -24,6 +24,8 @@ class UpdateProductRequest extends FormRequest
             'unit' => ['sometimes', 'nullable', 'string', 'max:30'],
             'image' => ['sometimes', 'nullable', 'string', 'max:255'],
             'photo' => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+            'photos' => ['sometimes', 'array', 'max:5'],
+            'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
             'remove_photo' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'nullable', 'boolean'],
         ];

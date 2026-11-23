@@ -9,7 +9,6 @@ use App\Models\Category;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\StockMovement;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,10 +55,10 @@ class ProductController extends ApiController
         $data = $request->validated();
 
         $category = Category::query()->whereKey($data['category_id'])
-            ->where(fn (Builder $query): Builder => $query->whereNull('business_id')->orWhere('business_id', $business->id))
+            ->whereNull('business_id')
             ->first();
         if (! $category) {
-            return response()->json(['success' => false, 'message' => 'Category does not belong to this business.'], 422);
+            return response()->json(['success' => false, 'message' => 'Pilih kategori platform yang telah dibuat oleh Super Admin.'], 422);
         }
 
         if ($business->products()->where('sku', $data['sku'])->exists()) {
@@ -79,15 +78,28 @@ class ProductController extends ApiController
         $minimumStock = (int) ($data['minimum_stock'] ?? 0);
         unset($data['business_id'], $data['outlet_id'], $data['initial_stock'], $data['minimum_stock']);
 
-        $uploadedPhoto = $request->file('photo');
-        unset($data['photo']);
-        $photoPath = $uploadedPhoto?->store('products/'.$business->id, 'public');
-        if ($uploadedPhoto && ! $photoPath) {
-            return response()->json(['success' => false, 'message' => 'Foto produk gagal disimpan. Silakan coba lagi.'], 500);
+        $uploadedPhotos = collect($request->file('photos', []))->filter()->values();
+        if ($request->hasFile('photo')) {
+            $uploadedPhotos->prepend($request->file('photo'));
+        }
+        unset($data['photo'], $data['photos']);
+        $photoDisk = config('filesystems.product_image_disk', 'public');
+        $photoPaths = [];
+        foreach ($uploadedPhotos as $uploadedPhoto) {
+            $photoPath = $uploadedPhoto->store('products/'.$business->id, $photoDisk);
+            if (! $photoPath) {
+                Storage::disk($photoDisk)->delete($photoPaths);
+
+                return response()->json(['success' => false, 'message' => 'Foto produk gagal disimpan. Silakan coba lagi.'], 500);
+            }
+
+            $photoPaths[] = $photoPath;
         }
 
-        if ($photoPath) {
-            $data['image'] = $photoPath;
+        if ($photoPaths !== []) {
+            $data['image'] = $photoPaths[0];
+            $data['images'] = $photoPaths;
+            $data['image_disk'] = $photoDisk;
         }
         $data['unit'] = $data['unit'] ?: 'pcs';
 
@@ -119,8 +131,8 @@ class ProductController extends ApiController
                 return $product;
             });
         } catch (Throwable $exception) {
-            if ($photoPath) {
-                Storage::disk('public')->delete($photoPath);
+            if ($photoPaths !== []) {
+                Storage::disk($photoDisk)->delete($photoPaths);
             }
 
             throw $exception;
@@ -149,10 +161,10 @@ class ProductController extends ApiController
 
         if (isset($data['category_id'])) {
             $categoryExists = Category::query()->whereKey($data['category_id'])
-                ->where(fn (Builder $query): Builder => $query->whereNull('business_id')->orWhere('business_id', $business->id))
+                ->whereNull('business_id')
                 ->exists();
             if (! $categoryExists) {
-                return response()->json(['success' => false, 'message' => 'Category does not belong to this business.'], 422);
+                return response()->json(['success' => false, 'message' => 'Pilih kategori platform yang telah dibuat oleh Super Admin.'], 422);
             }
         }
 
@@ -161,35 +173,65 @@ class ProductController extends ApiController
         }
 
         $oldImage = $product->image;
+        $oldImageDisk = $product->image_disk ?: 'public';
+        $oldImages = $product->images ?: ($oldImage ? [$oldImage] : []);
         $uploadedPhoto = $request->file('photo');
-        unset($data['photo']);
+        $uploadedPhotos = collect($request->file('photos', []))->filter()->values();
+        unset($data['photo'], $data['photos']);
 
         $newImagePath = null;
+        $newImagePaths = [];
+        $newImageDisk = config('filesystems.product_image_disk', 'public');
         if ($uploadedPhoto) {
-            $newImagePath = $uploadedPhoto->store('products/'.$business->id, 'public');
+            $newImagePath = $uploadedPhoto->store('products/'.$business->id, $newImageDisk);
             if (! $newImagePath) {
                 return response()->json(['success' => false, 'message' => 'Foto produk gagal disimpan. Silakan coba lagi.'], 500);
             }
 
             $data['image'] = $newImagePath;
+            $data['image_disk'] = $newImageDisk;
+            $data['images'] = [$newImagePath];
+        } elseif ($uploadedPhotos->isNotEmpty()) {
+            foreach ($uploadedPhotos as $photo) {
+                $photoPath = $photo->store('products/'.$business->id, $newImageDisk);
+                if (! $photoPath) {
+                    Storage::disk($newImageDisk)->delete($newImagePaths);
+
+                    return response()->json(['success' => false, 'message' => 'Foto produk gagal disimpan. Silakan coba lagi.'], 500);
+                }
+
+                $newImagePaths[] = $photoPath;
+            }
+
+            $currentImages = $product->images ?: ($oldImage ? [$oldImage] : []);
+            $data['images'] = array_values(array_unique([...$currentImages, ...$newImagePaths]));
+            if (! $oldImage) {
+                $data['image'] = $newImagePaths[0];
+            }
+            $data['image_disk'] = $newImageDisk;
         } elseif ($request->boolean('remove_photo')) {
             $data['image'] = null;
+            $data['images'] = [];
+            $data['image_disk'] = 'public';
         }
 
         unset($data['remove_photo']);
         try {
             $product->update($data);
         } catch (Throwable $exception) {
-            if ($newImagePath) {
-                Storage::disk('public')->delete($newImagePath);
+            if ($newImagePath || $newImagePaths !== []) {
+                Storage::disk($newImageDisk)->delete(array_filter([$newImagePath, ...$newImagePaths]));
             }
 
             throw $exception;
         }
 
-        if ($oldImage && ($uploadedPhoto || $request->boolean('remove_photo'))
-            && ! Str::startsWith($oldImage, ['http://', 'https://', '/'])) {
-            Storage::disk('public')->delete($oldImage);
+        if ($uploadedPhoto) {
+            $oldImages = array_filter($oldImages, fn (string $path): bool => ! Str::startsWith($path, ['http://', 'https://', '/']));
+            Storage::disk($oldImageDisk)->delete($oldImages);
+        } elseif ($request->boolean('remove_photo')) {
+            $oldImages = array_filter($oldImages, fn (string $path): bool => ! Str::startsWith($path, ['http://', 'https://', '/']));
+            Storage::disk($oldImageDisk)->delete($oldImages);
         }
 
         return $this->success(new ProductResource($product->fresh()->load('category')), 'Product updated successfully');

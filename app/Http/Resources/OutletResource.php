@@ -14,6 +14,7 @@ class OutletResource extends JsonResource
             'business_id' => $this->id,
             'name' => $this->location_name ?: $this->name,
             'address' => $this->address,
+            'maps_url' => $this->maps_url,
             'phone' => $this->phone,
             'status' => $this->status,
             'created_at' => $this->created_at,

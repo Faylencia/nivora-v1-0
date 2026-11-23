@@ -4,6 +4,15 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <script>
+            (() => {
+                let preference = 'light';
+                try { preference = localStorage.getItem('nivora.theme') || 'light'; } catch {}
+                const dark = preference === 'dark' || (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.dataset.themePreference = preference;
+                document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            })();
+        </script>
         <title>@yield('title', 'Nivora')</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

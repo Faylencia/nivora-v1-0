@@ -82,9 +82,7 @@
                 ['label' => 'Laporan', 'icon' => 'credit-card', 'href' => route('owner.payments.index'), 'active' => 'owner.payments.*'],
                 ['label' => 'Kasir & Poin', 'icon' => 'users', 'href' => route('owner.cashiers.index'), 'active' => 'owner.cashiers.*'],
                 ['label' => 'AI Insights', 'icon' => 'sparkles', 'href' => route('owner.ai.index'), 'active' => 'owner.ai.index'],
-                ['label' => 'AI Rekomendasi Toko', 'icon' => 'image', 'href' => route('owner.ai.store-analysis'), 'active' => 'owner.ai.store-analysis'],
                 ['label' => 'AI Store Advisor', 'icon' => 'ruler', 'href' => route('owner.ai.floor-plans'), 'active' => 'owner.ai.floor-plans'],
-                ['label' => 'Kasir', 'icon' => 'users', 'href' => route('cashier.dashboard'), 'active' => 'cashier.*'],
                 ['label' => 'Pengaturan', 'icon' => 'settings', 'href' => route('owner.settings'), 'active' => 'owner.settings'],
             ],
         ],
@@ -95,14 +93,18 @@
 
 <aside data-sidebar-drawer class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col border-r border-white/10 bg-[#1f2544] text-white shadow-[18px_0_45px_rgba(31,37,68,0.12)] transition duration-200 lg:translate-x-0" aria-label="{{ $sidebar['navigationLabel'] }}">
     <div class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-6">
-        <a href="{{ $sidebar['home'] }}" class="flex items-center gap-3">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#98E4FF] to-[#687EFF] text-sm font-bold text-white shadow-sm">N</div>
-            <div>
-                <div class="text-lg font-semibold tracking-[-0.04em] text-white">NIVORA</div>
-                <div class="text-[10px] uppercase tracking-[0.2em] text-[#dfe7ff]">{{ $sidebar['label'] }}</div>
-            </div>
-        </a>
-        <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white lg:hidden" data-sidebar-toggle aria-label="Tutup sidebar">
+        @if (in_array($role, ['member', 'owner'], true) && request()->routeIs('home'))
+            <div data-member-brand-slot class="flex min-w-0 flex-1 items-center"></div>
+        @else
+            <a href="{{ $sidebar['home'] }}" class="flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#98E4FF] to-[#687EFF] text-sm font-bold text-white shadow-sm">N</div>
+                <div>
+                    <div class="text-lg font-semibold tracking-[-0.04em] text-white">NIVORA</div>
+                    <div class="text-[10px] uppercase tracking-[0.2em] text-[#dfe7ff]">{{ $sidebar['label'] }}</div>
+                </div>
+            </a>
+        @endif
+        <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white lg:hidden" data-sidebar-toggle @if ($role === 'member') data-member-sidebar-close @endif aria-label="Tutup sidebar" title="Tutup sidebar">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 18 18 6M6 6l12 12" /></svg>
         </button>
         @if ($role === 'cashier')
@@ -172,6 +174,17 @@
                 <span>{{ $menu['label'] }}</span>
             </a>
         @endforeach
+        @if ($role === 'member')
+            <a href="{{ request()->routeIs('home') ? route('home') : route('owner.dashboard') }}" data-role-owner-sidebar-access @if (request()->routeIs('home')) data-public-sidebar-switch="owner" @endif class="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-medium text-[#dfe7ff] transition hover:bg-white/10 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18M4 7l8-4 8 4v3H4V7Z" /></svg>
+                <span>Buka sidebar Owner</span>
+            </a>
+        @elseif ($role === 'owner')
+            <a href="{{ request()->routeIs('home') ? route('home') : route('member.dashboard') }}" data-role-member-sidebar-access @if (request()->routeIs('home')) data-public-sidebar-switch="member" @endif class="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-medium text-[#dfe7ff] transition hover:bg-white/10 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 21v-1a7 7 0 0 1 14 0v1" /></svg>
+                <span>Buka sidebar Member</span>
+            </a>
+        @endif
     </nav>
 
     <div class="shrink-0 border-t border-white/10 p-4">

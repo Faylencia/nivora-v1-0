@@ -67,6 +67,12 @@
                         <span>Alamat bisnis</span>
                         <textarea name="address" rows="4" autocomplete="street-address" placeholder="Masukkan alamat lengkap lokasi bisnis" class="w-full resize-y rounded-xl border border-[#e7ebff] bg-[#f7f9ff] px-3.5 py-3 text-sm font-normal outline-none transition focus:border-[#687EFF] focus:ring-4 focus:ring-[#687EFF]/10"></textarea>
                     </label>
+
+                    <label class="space-y-2 text-sm font-semibold sm:col-span-2">
+                        <span>Link lokasi Google Maps</span>
+                        <input name="maps_url" type="url" inputmode="url" maxlength="2048" placeholder="https://maps.app.goo.gl/..." class="min-h-11 w-full rounded-xl border border-[#e7ebff] bg-[#f7f9ff] px-3.5 text-sm font-normal outline-none transition focus:border-[#687EFF] focus:ring-4 focus:ring-[#687EFF]/10" />
+                        <span class="block text-xs font-normal leading-5 text-[#7b8299]">Buka Google Maps, pilih Bagikan, lalu tempel tautannya di sini.</span>
+                    </label>
                 </div>
 
                 <div class="flex flex-col gap-3 border-t border-[#e7ebff] bg-[#fcfcff] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
@@ -91,6 +97,10 @@
                     <p class="text-xs font-semibold uppercase tracking-[0.16em] text-[#687EFF]">Informasi lokasi</p>
                     <h3 data-profile-location-name class="mt-2 font-semibold text-[#1f2544]">Lokasi belum diatur</h3>
                     <p class="mt-1 text-sm leading-6 text-[#5e647f]">Lokasi operasional mengikuti data pada profil bisnis.</p>
+                    <a data-profile-maps href="#" target="_blank" rel="noopener noreferrer" class="mt-3 hidden items-center gap-2 text-sm font-semibold text-[#536dfe] hover:text-[#4058dc]">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.2" stroke="currentColor" stroke-width="1.7"/></svg>
+                        Buka lokasi di Google Maps
+                    </a>
                     <div class="mt-4 flex items-start gap-2 border-t border-[#e7ebff] pt-4 text-xs leading-5 text-[#7b8299]">
                         <svg class="mt-0.5 h-4 w-4 shrink-0 text-[#687EFF]" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.7"/></svg>
                         <span>Alamat dan nomor telepon membantu pelanggan menemukan toko Anda.</span>
