@@ -63,6 +63,7 @@
 
             @foreach ($categories as $category)
                 <section id="category-{{ $category->id }}" class="public-category-section mx-auto max-w-7xl scroll-mt-28 px-4 pb-10 sm:px-6 lg:px-8 lg:pb-14" data-public-animate>
+                    <div class="public-category-backdrop-icon" aria-hidden="true"><x-public-category-icon :name="$category->name" :icon="$category->icon" :icon-url="$category->icon_url" /></div>
                     <div class="public-category-heading"><div class="public-category-heading-main"><x-public-category-icon :name="$category->name" :icon="$category->icon" :icon-url="$category->icon_url" /><div><h2>{{ $category->name }}</h2><p>{{ $category->active_products_count }} produk pilihan tersedia</p></div></div></div>
                     <div class="public-product-grid public-category-product-carousel {{ $category->products->count() > 4 ? 'is-scrollable' : '' }} grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" role="region" aria-label="Produk kategori {{ $category->name }}" tabindex="{{ $category->products->count() > 4 ? '0' : '-1' }}" data-product-carousel>
                         @foreach ($category->products as $product)
@@ -86,7 +87,7 @@
                 <div><p class="text-xs font-bold uppercase tracking-[0.16em] text-[#687EFF]">Untuk pelaku usaha</p><h2 class="mt-2 text-xl font-semibold text-[#1f2544]">Bawa bisnis lokal ke lebih banyak pelanggan.</h2><p class="mt-2 max-w-2xl text-sm leading-6 text-[#5e647f]">Kelola produk, stok, promo, dan transaksi melalui satu platform yang dirancang untuk usaha lokal.</p></div>
                 <a href="{{ route('login') }}" class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#687EFF] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#596eea]">Mulai bersama Nivora <span class="ml-2" aria-hidden="true">→</span></a>
             </div>
-            <div data-home-authenticated-callout class="public-home-join hidden rounded-[28px] border border-[#dfe7ff] bg-white p-6 sm:p-8"><p class="text-xs font-bold uppercase tracking-[0.16em] text-[#687EFF]">Selamat datang kembali</p><h2 class="mt-2 text-xl font-semibold text-[#1f2544]">Halo, <span data-session-user>Member</span>.</h2><p class="mt-2 text-sm leading-6 text-[#5e647f]">Jelajahi produk dan toko lokal. Klik <strong>Dashboard Member</strong> di navbar untuk membuka poin, kupon, dan riwayat belanja.</p></div>
+            <div data-home-authenticated-callout class="public-home-join hidden rounded-[28px] border border-[#dfe7ff] bg-white p-6 sm:p-8"><p class="text-xs font-bold uppercase tracking-[0.16em] text-[#687EFF]">Selamat datang kembali</p><h2 class="mt-2 text-xl font-semibold text-[#1f2544]">Halo, <span data-session-user>Member</span>.</h2><p class="mt-2 text-sm leading-6 text-[#5e647f]">Jelajahi produk dan toko lokal. Klik ikon profil di navbar untuk membuka poin, kupon, dan riwayat belanja.</p></div>
         </section>
     </div>
 @endsection

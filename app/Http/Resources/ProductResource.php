@@ -31,7 +31,10 @@ class ProductResource extends JsonResource
             'image_url' => $this->imageUrl(),
             'image_urls' => $this->imageUrls(),
             'is_active' => $this->is_active,
+            'completed_sold_quantity' => isset($this->completed_sold_quantity) ? (int) $this->completed_sold_quantity : null,
             'category' => new CategoryResource($this->whenLoaded('category')),
+            'categories' => CategoryResource::collection($this->whenLoaded('categories')),
+            'category_ids' => $this->whenLoaded('categories', fn ($categories): array => $categories->modelKeys(), [$this->category_id]),
             'inventories' => InventoryResource::collection($this->whenLoaded('inventories')),
         ];
     }

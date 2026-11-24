@@ -26,11 +26,21 @@
             <h3 class="truncate text-sm font-semibold text-[#20284a] transition group-hover:text-[#536dfe]">{{ $product->name }}</h3>
             <p class="public-product-description mt-1 line-clamp-2 min-h-9 text-xs text-[#7b8299]">{{ $product->description ?: ($product->business?->name ?? 'Produk pilihan dari bisnis lokal.') }}</p>
         </a>
+        <div class="public-product-proof-row" aria-label="Informasi rating dan penjualan">
+            <span class="public-product-rating" aria-label="Belum ada rating">
+                <span aria-hidden="true">☆☆☆☆☆</span>
+                <small>Belum ada rating</small>
+            </span>
+            <span class="public-product-sold">
+                <strong>{{ number_format((int) ($product->completed_sold_quantity ?? 0), 0, ',', '.') }}</strong> terjual
+            </span>
+        </div>
         <div class="mt-3 flex items-center justify-between gap-2">
             <strong class="truncate text-sm font-bold text-[#25345d]">Rp{{ number_format((float) $product->selling_price, 0, ',', '.') }}</strong>
             <button type="button" data-cart-add data-product-id="{{ $product->id }}" data-product-name="{{ $product->name }}" data-product-price="{{ $product->selling_price }}" data-product-image="{{ $productImage ?? '' }}" aria-label="Masukkan {{ $product->name }} ke keranjang" class="public-product-cart-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f20d2d] text-white shadow-sm transition hover:bg-[#d90021] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-200">
                 <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.5L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
             </button>
         </div>
+        <span class="public-product-card-watermark" aria-hidden="true">N</span>
     </div>
 </article>

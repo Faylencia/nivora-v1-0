@@ -47,6 +47,20 @@ class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class)->withTimestamps();
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Product $product): void {
+            if ($product->category_id) {
+                $product->categories()->syncWithoutDetaching([$product->category_id]);
+            }
+        });
+    }
+
     public function inventories(): HasMany
     {
         return $this->hasMany(Inventory::class);

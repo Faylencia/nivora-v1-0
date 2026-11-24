@@ -16,11 +16,13 @@ Route::get('/', function () {
     $activeProducts = fn (Builder|Relation $query) => $query
         ->where('is_active', true)
         ->whereHas('business', fn (Builder $businessQuery) => $businessQuery->where('status', 'active'));
+    $completedSaleItems = fn (Builder $query) => $query
+        ->whereHas('sale', fn (Builder $saleQuery) => $saleQuery->where('status', 'completed'));
 
     $featuredProducts = Product::query()
         ->with(['business', 'category'])
         ->where($activeProducts)
-        ->withSum(['saleItems as completed_sold_quantity' => fn (Builder $query) => $query->whereHas('sale', fn (Builder $saleQuery) => $saleQuery->where('status', 'completed'))], 'quantity')
+        ->withSum(['saleItems as completed_sold_quantity' => $completedSaleItems], 'quantity')
         ->orderByDesc('completed_sold_quantity')
         ->orderByRaw("CASE WHEN image IS NULL OR image = '' THEN 1 ELSE 0 END")
         ->orderByDesc('id')
@@ -30,9 +32,10 @@ Route::get('/', function () {
     $categories = Category::query()
         ->whereHas('products', $activeProducts)
         ->withCount(['products as active_products_count' => $activeProducts])
-        ->with(['products' => function (Builder|Relation $query) use ($activeProducts): void {
+        ->with(['products' => function (Builder|Relation $query) use ($activeProducts, $completedSaleItems): void {
             $activeProducts($query);
             $query->with(['business', 'category'])
+                ->withSum(['saleItems as completed_sold_quantity' => $completedSaleItems], 'quantity')
                 ->orderByRaw("CASE WHEN image IS NULL OR image = '' THEN 1 ELSE 0 END")
                 ->orderByDesc('id');
         }])
@@ -69,23 +72,108 @@ Route::get('/', function () {
 })->name('home');
 
 Route::get('/explore', function (Request $request) {
-    $businesses = Business::query()
+    $filters = $request->validate([
+        'search' => ['nullable', 'string', 'max:200'],
+        'radius' => ['nullable', 'integer', 'in:100,500,1000,5000'],
+        'category' => ['nullable', 'string', 'max:100'],
+    ]);
+    $storedLocation = $request->session()->get('explore.location', []);
+    $userLatitude = isset($storedLocation['latitude']) ? (float) $storedLocation['latitude'] : null;
+    $userLongitude = isset($storedLocation['longitude']) ? (float) $storedLocation['longitude'] : null;
+    $radiusMeters = (int) ($filters['radius'] ?? 1000);
+    $hasUserLocation = $userLatitude !== null && $userLongitude !== null;
+    $query = Business::query()
         ->where('status', 'active')
-        ->when($request->filled('search'), function (Builder $query) use ($request): void {
-            $search = $request->string('search')->toString();
+        ->when(! empty($filters['search']), function (Builder $query) use ($filters): void {
+            $search = $filters['search'];
             $query->where(function (Builder $businessQuery) use ($search): void {
                 $businessQuery->where('name', 'like', "%{$search}%")
                     ->orWhere('business_type', 'like', "%{$search}%")
                     ->orWhere('address', 'like', "%{$search}%");
             });
         })
+        ->when(! empty($filters['category']), fn (Builder $query): Builder => $query->where('business_type', 'like', '%'.$filters['category'].'%'));
+
+    if ($hasUserLocation) {
+        $distanceExpression = '6371000 * ACOS(LEAST(1, GREATEST(-1, COS(RADIANS(?)) * COS(RADIANS(latitude)) * COS(RADIANS(longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(latitude)))))';
+        $distanceBindings = [$userLatitude, $userLongitude, $userLatitude];
+
+        $query->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->select('businesses.*')
+            ->selectRaw("{$distanceExpression} AS distance_meters", $distanceBindings)
+            ->whereRaw("{$distanceExpression} <= ?", [...$distanceBindings, $radiusMeters])
+            ->orderBy('distance_meters');
+    } else {
+        $query->orderBy('name');
+    }
+
+    $mapBusinesses = $hasUserLocation ? (clone $query)->get() : null;
+    $businesses = $query
         ->withCount(['products as active_products_count' => fn (Builder $query) => $query->where('is_active', true)])
-        ->orderBy('name')
         ->paginate(12)
         ->withQueryString();
 
-    return view('public.explore', compact('businesses'));
+    $mapBusinessCollection = $mapBusinesses ?? $businesses->getCollection();
+    $nearbyMapPoints = $mapBusinessCollection
+        ->filter(fn (Business $business): bool => $business->latitude !== null && $business->longitude !== null)
+        ->map(fn (Business $business): array => [
+            'id' => $business->id,
+            'name' => $business->name,
+            'latitude' => (float) $business->latitude,
+            'longitude' => (float) $business->longitude,
+            'distance_meters' => isset($business->distance_meters) ? (float) $business->distance_meters : null,
+            'url' => route('business.show', ['business' => $business->id]),
+        ])
+        ->values();
+    $storeCategories = Business::query()
+        ->where('status', 'active')
+        ->whereNotNull('business_type')
+        ->where('business_type', '!=', '')
+        ->orderBy('business_type')
+        ->distinct()
+        ->pluck('business_type')
+        ->unique(fn (string $businessType): string => mb_strtolower(trim($businessType)))
+        ->values();
+    $selectedCategory = $filters['category'] ?? '';
+
+    return view('public.explore', compact('businesses', 'nearbyMapPoints', 'userLatitude', 'userLongitude', 'radiusMeters', 'hasUserLocation', 'storeCategories', 'selectedCategory'));
 })->name('explore');
+
+Route::post('/explore/location', function (Request $request) {
+    $location = $request->validate([
+        'latitude' => ['required', 'numeric', 'between:-90,90'],
+        'longitude' => ['required', 'numeric', 'between:-180,180'],
+        'radius' => ['required', 'integer', 'in:100,500,1000,5000'],
+        'search' => ['nullable', 'string', 'max:200'],
+        'category' => ['nullable', 'string', 'max:100'],
+    ]);
+    $request->session()->put('explore.location', [
+        'latitude' => (float) $location['latitude'],
+        'longitude' => (float) $location['longitude'],
+    ]);
+
+    return redirect()->route('explore', array_filter([
+        'search' => $location['search'] ?? null,
+        'radius' => $location['radius'],
+        'category' => $location['category'] ?? null,
+    ], fn (mixed $value): bool => $value !== null && $value !== ''));
+})->name('explore.location');
+
+Route::post('/explore/location/clear', function (Request $request) {
+    $filters = $request->validate([
+        'search' => ['nullable', 'string', 'max:200'],
+        'radius' => ['nullable', 'integer', 'in:100,500,1000,5000'],
+        'category' => ['nullable', 'string', 'max:100'],
+    ]);
+    $request->session()->forget('explore.location');
+
+    return redirect()->route('explore', array_filter([
+        'search' => $filters['search'] ?? null,
+        'radius' => $filters['radius'] ?? null,
+        'category' => $filters['category'] ?? null,
+    ], fn (mixed $value): bool => $value !== null && $value !== ''));
+})->name('explore.location.clear');
 
 Route::get('/business/{business}', function ($business) {
     $business = Business::query()->where('status', 'active')->findOrFail($business);
@@ -100,8 +188,10 @@ Route::get('/product/{product}', function ($product) {
         ->with([
             'business:id,name,business_type,address,phone,location_name',
             'category:id,name,icon,icon_url',
+            'categories:id,name,icon,icon_url',
             'inventories.outlet:id,name,location_name,address,status',
         ])
+        ->withSum(['saleItems as completed_sold_quantity' => fn (Builder $query) => $query->whereHas('sale', fn (Builder $saleQuery) => $saleQuery->where('status', 'completed'))], 'quantity')
         ->findOrFail($product);
 
     return view('public.product.show', compact('product'));

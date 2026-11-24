@@ -1,5 +1,108 @@
 import { apiMessage, apiRequest, escapeHtml, formatRupiah, getSession, pagedItems, requireSession } from './nivora-api';
+import { loadLeafletApi } from './leaflet-map';
 import { bindPhotoDropzone } from './products';
+
+function initializeBusinessLocationPicker(root, business) {
+    const mapContainer = root.querySelector('[data-business-location-map]');
+    const message = root.querySelector('[data-business-location-message]');
+    const coordinates = root.querySelector('[data-business-location-coordinates]');
+    const latitudeInput = root.querySelector('[name="latitude"]');
+    const longitudeInput = root.querySelector('[name="longitude"]');
+    const mapsUrlInput = root.querySelector('[name="maps_url"]');
+    const currentLocationButton = root.querySelector('[data-business-location-current]');
+    if (!mapContainer || !message || !latitudeInput || !longitudeInput) {
+        return;
+    }
+
+    mapContainer.classList.remove('hidden');
+    message.textContent = 'Memuat peta lokasi…';
+
+    loadLeafletApi().then((leaflet) => {
+        const initialPosition = Number.isFinite(Number.parseFloat(business.latitude))
+            && Number.isFinite(Number.parseFloat(business.longitude))
+            ? [Number.parseFloat(business.latitude), Number.parseFloat(business.longitude)]
+            : null;
+        const map = leaflet.map(mapContainer, { scrollWheelZoom: false })
+            .setView(initialPosition || [-2.5, 118], initialPosition ? 16 : 5);
+        leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
+        }).addTo(map);
+        let marker = null;
+        window.setTimeout(() => map.invalidateSize(), 0);
+
+        const placeMarker = (position) => {
+            marker = leaflet.marker(position, { draggable: true }).addTo(map);
+            marker.on('dragend', () => {
+                setLocation(marker.getLatLng(), false);
+                message.textContent = 'Pin dipindahkan. Klik Simpan perubahan untuk menyimpan lokasi ini.';
+            });
+        };
+
+        const setLocation = (position, shouldPan = true) => {
+            const latitude = Number(position.lat.toFixed(7));
+            const longitude = Number(position.lng.toFixed(7));
+            const formattedLatitude = latitude.toFixed(7);
+            const formattedLongitude = longitude.toFixed(7);
+
+            latitudeInput.value = formattedLatitude;
+            longitudeInput.value = formattedLongitude;
+            if (marker) {
+                marker.setLatLng([latitude, longitude]);
+            } else {
+                placeMarker([latitude, longitude]);
+            }
+            coordinates.textContent = `Titik dipilih: ${formattedLatitude}, ${formattedLongitude}`;
+
+            if (mapsUrlInput) {
+                const mapsUrl = new URL('https://www.google.com/maps');
+                mapsUrl.searchParams.set('q', `${formattedLatitude},${formattedLongitude}`);
+                mapsUrlInput.value = mapsUrl.toString();
+            }
+
+            if (shouldPan) {
+                map.setView([latitude, longitude], Math.max(map.getZoom() || 15, 15));
+            }
+        };
+
+        if (initialPosition) {
+            placeMarker(initialPosition);
+            setLocation(initialPosition, false);
+        }
+
+        map.on('click', (event) => {
+            setLocation(event.latlng);
+            message.textContent = 'Titik toko terpilih. Klik Simpan perubahan untuk menyimpan lokasi ini.';
+        });
+
+        currentLocationButton?.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                message.textContent = 'Perangkat ini tidak mendukung akses lokasi. Klik peta untuk memilih titik toko.';
+                return;
+            }
+
+            currentLocationButton.disabled = true;
+            message.textContent = 'Meminta lokasi perangkat…';
+            navigator.geolocation.getCurrentPosition((location) => {
+                setLocation({ lat: location.coords.latitude, lng: location.coords.longitude });
+                message.textContent = 'Lokasi perangkat dipilih. Geser pin bila titik toko berbeda, lalu simpan perubahan.';
+                currentLocationButton.disabled = false;
+            }, (error) => {
+                message.textContent = error.code === error.PERMISSION_DENIED
+                    ? 'Izin lokasi ditolak. Klik peta untuk menandai lokasi toko secara manual.'
+                    : 'Lokasi perangkat tidak tersedia. Klik peta untuk menandai lokasi toko secara manual.';
+                currentLocationButton.disabled = false;
+            }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+        });
+
+        message.textContent = initialPosition
+            ? 'Klik peta untuk memindahkan titik lokasi toko.'
+            : 'Klik peta untuk menandai lokasi toko, atau gunakan lokasi perangkat lalu sesuaikan pin.';
+    }).catch((error) => {
+        mapContainer.classList.add('hidden');
+        message.textContent = error.message || 'Google Maps gagal dimuat.';
+    });
+}
 
 function formatDate(value, withTime = false) {
     if (!value) {
@@ -14,6 +117,188 @@ function formatDate(value, withTime = false) {
     return new Intl.DateTimeFormat('id-ID', withTime
         ? { dateStyle: 'medium', timeStyle: 'short' }
         : { dateStyle: 'medium' }).format(date);
+}
+
+function formatDistanceMeters(distanceMeters) {
+    const distance = Number(distanceMeters);
+    if (!Number.isFinite(distance)) {
+        return 'Jarak tidak tersedia';
+    }
+
+    if (distance < 1000) {
+        return `${Math.round(distance)} m`;
+    }
+
+    return `${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(distance / 1000)} km`;
+}
+
+function initializeNearbyExplorer(root) {
+    const mapContainer = root.querySelector('[data-nearby-map]');
+    const mapPointsElement = root.querySelector('[data-nearby-map-points]');
+    const message = root.querySelector('[data-nearby-message]');
+    const locateButton = root.querySelector('[data-nearby-locate]');
+    const radiusSelect = root.querySelector('[name="radius"]');
+    const categorySelect = root.querySelector('[data-nearby-category]');
+    const searchForm = root.querySelector('[data-nearby-filter-form]');
+
+    if (!mapContainer || !mapPointsElement || !message || !searchForm) {
+        return;
+    }
+
+    const latitudeInput = searchForm.elements.namedItem('latitude');
+    const longitudeInput = searchForm.elements.namedItem('longitude');
+    const userLatitude = Number.parseFloat(root.dataset.userLatitude);
+    const userLongitude = Number.parseFloat(root.dataset.userLongitude);
+    const radiusMeters = Number.parseInt(root.dataset.radiusMeters || '1000', 10);
+    const hasUserLocation = Number.isFinite(userLatitude) && Number.isFinite(userLongitude);
+    let mapMarkers = new Map();
+
+    let mapPoints = [];
+    try {
+        mapPoints = JSON.parse(mapPointsElement.textContent || '[]');
+    } catch {
+        message.textContent = 'Data lokasi toko gagal dibaca.';
+    }
+
+    const storesWithCoordinates = mapPoints.filter((point) => Number.isFinite(Number(point.latitude)) && Number.isFinite(Number(point.longitude)));
+
+    if (radiusSelect) {
+        radiusSelect.addEventListener('change', () => {
+            if (latitudeInput.value && longitudeInput.value) {
+                searchForm.requestSubmit();
+                return;
+            }
+
+            message.textContent = 'Pilih radius, lalu gunakan lokasi Anda untuk mencari toko terdekat.';
+        });
+    }
+
+    const applyCategoryFilter = () => {
+        const destination = new URL(searchForm.dataset.exploreUrl, window.location.origin);
+        const currentSearch = new URL(window.location.href).searchParams.get('search') || '';
+        const searchInput = searchForm.elements.namedItem('search');
+        const search = searchInput?.value?.trim() || currentSearch.trim();
+
+        if (search) {
+            destination.searchParams.set('search', search);
+        }
+
+        if (radiusSelect?.value) {
+            destination.searchParams.set('radius', radiusSelect.value);
+        }
+
+        if (categorySelect.value) {
+            destination.searchParams.set('category', categorySelect.value);
+        }
+
+        window.location.assign(destination);
+    };
+
+    categorySelect?.addEventListener('change', applyCategoryFilter);
+    categorySelect?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            applyCategoryFilter();
+        }
+    });
+
+    locateButton?.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+            message.textContent = 'Browser ini tidak mendukung lokasi perangkat. Coba gunakan browser lain.';
+            return;
+        }
+
+        locateButton.disabled = true;
+        message.textContent = 'Meminta izin lokasi perangkat…';
+        navigator.geolocation.getCurrentPosition((position) => {
+            latitudeInput.value = position.coords.latitude.toFixed(7);
+            longitudeInput.value = position.coords.longitude.toFixed(7);
+            message.textContent = 'Lokasi ditemukan. Mencari toko dalam radius pilihan…';
+            searchForm.requestSubmit();
+        }, (error) => {
+            message.textContent = error.code === error.PERMISSION_DENIED
+                ? 'Izin lokasi ditolak. Izinkan akses lokasi di browser untuk mencari toko terdekat.'
+                : 'Lokasi perangkat tidak tersedia. Periksa GPS dan coba kembali.';
+            locateButton.disabled = false;
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    });
+
+    root.querySelectorAll('[data-nearby-focus]').forEach((link) => {
+        link.addEventListener('click', () => {
+            const marker = mapMarkers.get(Number(link.dataset.nearbyFocus));
+            if (marker) {
+                window.setTimeout(() => {
+                    marker.openPopup();
+                    mapContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 0);
+            }
+        });
+    });
+
+    loadLeafletApi().then((leaflet) => {
+        const initialMapCenter = hasUserLocation
+            ? [userLatitude, userLongitude]
+            : [-2.5, 118];
+        const map = leaflet.map(mapContainer, { scrollWheelZoom: false })
+            .setView(initialMapCenter, hasUserLocation ? 13 : 5);
+        leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
+        }).addTo(map);
+
+        if (hasUserLocation) {
+            leaflet.circleMarker([userLatitude, userLongitude], {
+                radius: 8,
+                color: '#fff',
+                weight: 3,
+                fillColor: '#536dfe',
+                fillOpacity: 1,
+            }).addTo(map).bindPopup('Lokasi Anda');
+            const radiusCircle = leaflet.circle([userLatitude, userLongitude], {
+                radius: radiusMeters,
+                color: '#687eff',
+                weight: 2,
+                fillColor: '#687eff',
+                fillOpacity: .09,
+            }).addTo(map);
+
+            const latitudeDelta = radiusMeters / 111320;
+            const longitudeDelta = radiusMeters / (111320 * Math.max(Math.cos(userLatitude * Math.PI / 180), .01));
+            const radiusBounds = leaflet.latLngBounds(
+                [userLatitude - latitudeDelta, userLongitude - longitudeDelta],
+                [userLatitude + latitudeDelta, userLongitude + longitudeDelta],
+            );
+
+            map.fitBounds(radiusBounds.pad(.12), { maxZoom: 16 });
+        }
+
+        storesWithCoordinates.forEach((point) => {
+            const marker = leaflet.marker([Number(point.latitude), Number(point.longitude)]).addTo(map);
+            const distanceMarkup = point.distance_meters === null
+                ? ''
+                : `<span>${escapeHtml(formatDistanceMeters(point.distance_meters))} dari Anda</span>`;
+            marker.bindPopup(`<div class="public-nearby-popup"><strong>${escapeHtml(point.name)}</strong>${distanceMarkup}<a href="${escapeHtml(point.url)}">Lihat toko <span aria-hidden="true">→</span></a></div>`);
+            mapMarkers.set(Number(point.id), marker);
+        });
+
+        if (!hasUserLocation && storesWithCoordinates.length > 1) {
+            const storeBounds = leaflet.latLngBounds(storesWithCoordinates.map((point) => [Number(point.latitude), Number(point.longitude)]));
+            map.fitBounds(storeBounds.pad(.15), { maxZoom: 12 });
+        } else if (!hasUserLocation && storesWithCoordinates.length === 1) {
+            map.setView([Number(storesWithCoordinates[0].latitude), Number(storesWithCoordinates[0].longitude)], 14);
+        } else if (!hasUserLocation) {
+            map.setView([-2.5, 118], 5);
+        }
+
+        window.setTimeout(() => map.invalidateSize(), 0);
+        if (storesWithCoordinates.length === 0) {
+            message.textContent = hasUserLocation
+                ? `Belum ada toko dengan titik lokasi dalam radius ${formatDistanceMeters(radiusMeters)} dari Anda.`
+                : 'Belum ada titik lokasi toko pada hasil ini. Gunakan lokasi Anda untuk memfilter toko terdekat.';
+        }
+    }).catch((error) => {
+        message.textContent = error.message || 'Peta lokasi toko gagal dimuat.';
+    });
 }
 
 function statusBadge(value) {
@@ -80,7 +365,7 @@ function renderInventoryRow(inventory) {
 
     return `<tr class="border-b border-[#eef3ff]">
         ${tableCell(`<span class="font-semibold text-[#1f2544]">${escapeHtml(inventory.product?.name || 'Produk tidak tersedia')}</span><span class="mt-0.5 block text-xs text-[#7b8299]">${escapeHtml(inventory.product?.sku || '—')}</span>`)}
-        ${tableCell(escapeHtml(inventory.product?.category?.name || '—'))}
+        ${tableCell(escapeHtml(inventory.product?.categories?.map((category) => category.name).join(', ') || inventory.product?.category?.name || '—'))}
         ${tableCell(escapeHtml(inventory.outlet?.name || '—'))}
         ${tableCell(`${stock} ${escapeHtml(inventory.product?.unit || '')}`, 'font-medium text-[#1f2544]')}
         ${tableCell(escapeHtml(String(minimum)))}
@@ -143,7 +428,7 @@ function renderProductRow(product, inventory = null, cashier = false) {
     return `<tr class="border-b border-[#eef3ff]">
         ${tableCell(productIdentity)}
         ${tableCell(escapeHtml(product.sku || '—'))}
-        ${tableCell(escapeHtml(product.category?.name || '—'))}
+        ${tableCell(escapeHtml(product.categories?.map((category) => category.name).join(', ') || product.category?.name || '—'))}
         ${tableCell(escapeHtml(formatRupiah(product.selling_price)), 'font-medium text-[#1f2544]')}
         ${tableCell(escapeHtml(stock))}
         ${tableCell(status)}
@@ -430,7 +715,7 @@ function initializeBusinessProfile(root) {
     const submit = form.querySelector('[type="submit"]');
 
     apiRequest('/business').then(({ data }) => {
-        for (const field of ['name', 'location_name', 'business_type', 'phone', 'address', 'maps_url']) {
+        for (const field of ['name', 'location_name', 'business_type', 'phone', 'address', 'maps_url', 'latitude', 'longitude']) {
             const input = form.elements.namedItem(field);
             if (input) {
                 input.value = data[field] || '';
@@ -447,6 +732,7 @@ function initializeBusinessProfile(root) {
         }
         root.querySelector('[data-business-loading]')?.classList.add('hidden');
         form.classList.remove('hidden');
+        initializeBusinessLocationPicker(root, data);
     }).catch((error) => {
         root.querySelector('[data-business-loading]').textContent = apiMessage(error);
     });
@@ -524,7 +810,7 @@ function initializeProductDetail(root) {
             photo.classList.add('hidden');
             photo.removeAttribute('src');
             photoPlaceholder?.classList.remove('hidden');
-            updatePhotoLabel('Ikon kategori');
+            updatePhotoLabel(data.category?.name || 'Produk lokal');
         };
         const iconPath = categoryIconPaths[data.category?.icon] || categoryIconPaths.package;
         if (categoryIcon) {
@@ -548,7 +834,7 @@ function initializeProductDetail(root) {
             };
             photo.onerror = showPhotoPlaceholder;
             photo.src = data.image_url;
-            updatePhotoLabel('Foto produk');
+            updatePhotoLabel(data.category?.name || 'Produk lokal');
             if (photo.complete && photo.naturalWidth > 0) {
                 photo.onload();
             }
@@ -558,7 +844,7 @@ function initializeProductDetail(root) {
         const imageUrls = data.image_urls?.length ? data.image_urls : (data.image_url ? [data.image_url] : []);
         const photoThumbnails = root.querySelector('[data-product-photo-thumbnails]');
         if (photoThumbnails) {
-            photoThumbnails.innerHTML = imageUrls.map((url, index) => `<button type="button" data-product-photo-choice="${index}" aria-label="Lihat foto ${index + 1}" class="h-10 w-10 overflow-hidden rounded-lg border-2 border-white/70 bg-white shadow ${url === data.image_url ? 'ring-2 ring-[#687EFF]' : ''}"><img src="${escapeHtml(url)}" alt="" class="h-full w-full object-cover"></button>`).join('');
+            photoThumbnails.innerHTML = imageUrls.map((url, index) => `<button type="button" data-product-photo-choice="${index}" aria-label="Lihat foto ${index + 1}" aria-pressed="${url === data.image_url}" class="owner-product-thumbnail ${url === data.image_url ? 'is-selected' : ''}"><img src="${escapeHtml(url)}" alt=""></button>`).join('');
             photoThumbnails.addEventListener('click', (event) => {
                 const choice = event.target.closest('[data-product-photo-choice]');
                 if (!choice || !imageUrls[Number(choice.dataset.productPhotoChoice)]) {
@@ -569,20 +855,30 @@ function initializeProductDetail(root) {
                 photo.classList.remove('hidden');
                 photoPlaceholder?.classList.add('hidden');
                 photoThumbnails.querySelectorAll('[data-product-photo-choice]').forEach((button) => {
-                    button.classList.toggle('ring-2', button === choice);
-                    button.classList.toggle('ring-[#687EFF]', button === choice);
+                    button.classList.toggle('is-selected', button === choice);
+                    button.setAttribute('aria-pressed', String(button === choice));
                 });
             });
         }
         root.querySelector('[data-product-name]').textContent = data.name;
+        root.querySelector('[data-product-category-list]').innerHTML = (data.categories?.length ? data.categories : data.category ? [data.category] : [])
+            .map((category) => `<span class="rounded-full border border-[#dce5fb] bg-[#f1f5ff] px-3 py-1 text-xs font-medium text-[#5265d8]">${escapeHtml(category.name)}</span>`)
+            .join('');
         root.querySelector('[data-product-sku]').textContent = data.sku;
         root.querySelector('[data-product-barcode]').textContent = data.barcode || '—';
-        root.querySelector('[data-product-category-name]').textContent = data.category?.name || '—';
         root.querySelector('[data-product-description]').textContent = data.description || 'Deskripsi belum tersedia.';
+        root.querySelector('[data-product-sold]').textContent = new Intl.NumberFormat('id-ID').format(Number(data.completed_sold_quantity) || 0);
         root.querySelector('[data-product-purchase-price]').textContent = formatRupiah(data.purchase_price);
         root.querySelector('[data-product-selling-price]').textContent = formatRupiah(data.selling_price);
         root.querySelector('[data-product-unit]').textContent = data.unit || '—';
         root.querySelector('[data-product-status]').innerHTML = statusBadge(data.is_active ? 'active' : 'inactive');
+        const ownerCartButton = root.querySelector('[data-owner-cart-add]');
+        if (ownerCartButton) {
+            ownerCartButton.dataset.productId = data.id;
+            ownerCartButton.dataset.productName = data.name;
+            ownerCartButton.dataset.productPrice = data.selling_price;
+            ownerCartButton.dataset.productImage = data.image_url || '';
+        }
 
         const inventories = data.inventories || [];
         const inventoryContainer = root.querySelector('[data-product-inventories]');
@@ -604,7 +900,8 @@ function initializeProductEdit(root, modal = false) {
 
     const productId = root.dataset.productEdit;
     const form = root.querySelector('[data-product-edit-form]');
-    const categorySelect = form.elements.namedItem('category_id');
+    const categorySelect = form.querySelector('[data-product-category]');
+    const primaryCategoryInput = form.querySelector('[data-primary-product-category]');
     const loading = root.querySelector('[data-entity-loading]');
     const submit = form.querySelector('[type="submit"]');
     const removePhoto = form.querySelector('[data-remove-product-photo]');
@@ -615,7 +912,12 @@ function initializeProductEdit(root, modal = false) {
         const categories = categoriesResponse.data || [];
         const photoPreview = bindPhotoDropzone(root.querySelector('[data-photo-dropzone]'), product.image_url || null, product.image_urls || []);
         root.querySelector('[data-product-edit-title]')?.replaceChildren(document.createTextNode(product.name));
-        categorySelect.innerHTML = categories.map((category) => `<option value="${category.id}" ${Number(category.id) === Number(product.category_id) ? 'selected' : ''}>${escapeHtml(category.name)}</option>`).join('');
+        const selectedCategoryIds = new Set((product.category_ids || product.categories?.map((category) => category.id) || [product.category_id]).map(Number));
+        categorySelect.innerHTML = categories.map((category) => `<label class="flex cursor-pointer items-center gap-3 rounded-lg border border-[#e8ecf7] bg-white px-3 py-2.5 text-sm font-medium text-[#303858] transition hover:border-[#b8c5ff] hover:bg-[#f7f8ff]"><input type="checkbox" name="category_ids[]" value="${Number(category.id)}" ${selectedCategoryIds.has(Number(category.id)) ? 'checked' : ''} class="h-4 w-4 rounded border-[#cbd3e8] text-[#536dfe] focus:ring-[#536dfe]/20"><span>${escapeHtml(category.name)}</span></label>`).join('');
+        primaryCategoryInput.value = categorySelect.querySelector('input[name="category_ids[]"]:checked')?.value || '';
+        categorySelect.addEventListener('change', () => {
+            primaryCategoryInput.value = categorySelect.querySelector('input[name="category_ids[]"]:checked')?.value || '';
+        });
 
         for (const field of ['name', 'sku', 'barcode', 'description', 'purchase_price', 'selling_price', 'unit']) {
             form.elements.namedItem(field).value = product[field] ?? '';
@@ -643,6 +945,11 @@ function initializeProductEdit(root, modal = false) {
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (!categorySelect.querySelector('input[name="category_ids[]"]:checked')) {
+            setEntityMessage(root, 'Pilih setidaknya satu kategori untuk produk ini.');
+            categorySelect.querySelector('input[name="category_ids[]"]')?.focus();
+            return;
+        }
         submit.disabled = true;
         const submitLabel = submit.querySelector('span');
         const originalLabel = submitLabel?.textContent;
@@ -765,6 +1072,7 @@ function hydrateAccountLabels() {
 
 export function bootLivePages() {
     hydrateAccountLabels();
+    document.querySelectorAll('[data-nearby-explorer]').forEach(initializeNearbyExplorer);
     document.querySelectorAll('[data-live-list]').forEach(initializeList);
     document.querySelectorAll('[data-live-dashboard]').forEach(initializeDashboard);
     document.querySelectorAll('[data-business-profile]').forEach(initializeBusinessProfile);

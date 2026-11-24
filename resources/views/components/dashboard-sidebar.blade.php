@@ -1,4 +1,4 @@
-@props(['role' => 'owner'])
+@props(['role' => 'owner', 'public' => false])
 
 @php
     $sidebar = match ($role) {
@@ -73,7 +73,7 @@
             'profileLabel' => 'Admin Toko',
             'navigationLabel' => 'Navigasi Owner',
             'menus' => [
-                ['label' => 'Dashboard', 'icon' => 'home', 'href' => route('owner.dashboard'), 'active' => 'owner.dashboard'],
+                ['label' => 'Dashboard', 'icon' => 'dashboard', 'href' => route('owner.dashboard'), 'active' => 'owner.dashboard'],
                 ['label' => 'Toko Saya', 'icon' => 'briefcase', 'href' => route('owner.business.index'), 'active' => 'owner.business.*'],
                 ['label' => 'Produk', 'icon' => 'cube', 'href' => route('owner.products.index'), 'active' => 'owner.products.*'],
                 ['label' => 'Customer', 'icon' => 'users', 'href' => route('owner.customers.index'), 'active' => 'owner.customers.*'],
@@ -87,24 +87,61 @@
             ],
         ],
     };
+
+    if (in_array($role, ['member', 'owner'], true)) {
+        $memberMenus = [
+            ['label' => 'Ringkasan Member', 'icon' => 'home', 'href' => route('member.dashboard'), 'active' => 'member.dashboard'],
+            ['label' => 'Home', 'icon' => 'home', 'href' => route('home'), 'active' => 'home'],
+            ['label' => 'Jelajahi Toko', 'icon' => 'store', 'href' => route('explore'), 'active' => 'explore'],
+            ['label' => 'Riwayat Belanja', 'icon' => 'receipt', 'href' => route('member.sales'), 'active' => 'member.sales'],
+            ['label' => 'Kupon Saya', 'icon' => 'tag', 'href' => route('member.coupons'), 'active' => 'member.coupons'],
+            ['label' => 'Notifikasi Member', 'icon' => 'activity', 'href' => route('member.notifications'), 'active' => 'member.notifications'],
+            ['label' => 'Dompet Poin', 'icon' => 'credit-card', 'href' => route('member.wallet'), 'active' => 'member.wallet'],
+            ['label' => 'Daftar Toko', 'icon' => 'briefcase', 'href' => route('member.business-application'), 'active' => 'member.business-application'],
+        ];
+        $ownerMenus = [
+            ['label' => 'Dashboard Owner', 'icon' => 'dashboard', 'href' => route('owner.dashboard'), 'active' => 'owner.dashboard'],
+            ['label' => 'Toko Saya', 'icon' => 'briefcase', 'href' => route('owner.business.index'), 'active' => 'owner.business.*'],
+            ['label' => 'Produk Toko', 'icon' => 'cube', 'href' => route('owner.products.index'), 'active' => 'owner.products.*'],
+            ['label' => 'Customer', 'icon' => 'users', 'href' => route('owner.customers.index'), 'active' => 'owner.customers.*'],
+            ['label' => 'Promo Toko', 'icon' => 'tag', 'href' => route('owner.promotions.index'), 'active' => 'owner.promotions.*'],
+            ['label' => 'Transaksi Toko', 'icon' => 'chart-bar', 'href' => route('owner.sales.index'), 'active' => 'owner.sales.*'],
+            ['label' => 'Laporan Toko', 'icon' => 'credit-card', 'href' => route('owner.payments.index'), 'active' => 'owner.payments.*'],
+            ['label' => 'Kasir & Poin', 'icon' => 'users', 'href' => route('owner.cashiers.index'), 'active' => 'owner.cashiers.*'],
+            ['label' => 'AI Insights', 'icon' => 'sparkles', 'href' => route('owner.ai.index'), 'active' => 'owner.ai.index'],
+            ['label' => 'AI Store Advisor', 'icon' => 'ruler', 'href' => route('owner.ai.floor-plans'), 'active' => 'owner.ai.floor-plans'],
+            ['label' => 'Pengaturan Toko', 'icon' => 'settings', 'href' => route('owner.settings'), 'active' => 'owner.settings'],
+        ];
+
+        $sidebar['menus'] = [
+            ...collect($memberMenus)->map(fn (array $menu): array => [...$menu, 'role_section' => 'member'])->all(),
+            ...collect($ownerMenus)->map(fn (array $menu): array => [...$menu, 'role_section' => 'owner'])->all(),
+        ];
+    }
 @endphp
 
 <div data-sidebar-overlay class="fixed inset-0 z-40 hidden bg-slate-900/40 lg:hidden"></div>
 
 <aside data-sidebar-drawer class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col border-r border-white/10 bg-[#1f2544] text-white shadow-[18px_0_45px_rgba(31,37,68,0.12)] transition duration-200 lg:translate-x-0" aria-label="{{ $sidebar['navigationLabel'] }}">
     <div class="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-6">
-        @if (in_array($role, ['member', 'owner'], true) && request()->routeIs('home'))
+        @if ($public && in_array($role, ['member', 'owner'], true))
             <div data-member-brand-slot class="flex min-w-0 flex-1 items-center"></div>
         @else
-            <a href="{{ $sidebar['home'] }}" class="flex items-center gap-3">
-                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#98E4FF] to-[#687EFF] text-sm font-bold text-white shadow-sm">N</div>
-                <div>
-                    <div class="text-lg font-semibold tracking-[-0.04em] text-white">NIVORA</div>
-                    <div class="text-[10px] uppercase tracking-[0.2em] text-[#dfe7ff]">{{ $sidebar['label'] }}</div>
-                </div>
+            <a href="{{ $sidebar['home'] }}" class="{{ in_array($role, ['owner', 'member'], true) ? 'public-brand dashboard-sidebar-brand' : 'flex items-center gap-3' }}">
+                <span class="{{ in_array($role, ['owner', 'member'], true) ? 'public-brand-mark' : 'flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#98E4FF] to-[#687EFF] text-sm font-bold text-white shadow-sm' }}" aria-hidden="true">N</span>
+                <span class="{{ in_array($role, ['owner', 'member'], true) ? 'public-brand-name' : '' }}">
+                    @if (in_array($role, ['owner', 'member'], true))
+                        NIVORA
+                    @else
+                        <div class="text-lg font-semibold tracking-[-0.04em] text-white">NIVORA</div>
+                    @endif
+                    @if (! in_array($role, ['owner', 'member'], true))
+                        <div class="text-[10px] uppercase tracking-[0.2em] text-[#dfe7ff]">{{ $sidebar['label'] }}</div>
+                    @endif
+                </span>
             </a>
         @endif
-        <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white lg:hidden" data-sidebar-toggle @if ($role === 'member') data-member-sidebar-close @endif aria-label="Tutup sidebar" title="Tutup sidebar">
+        <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white {{ in_array($role, ['owner', 'member'], true) ? '' : 'lg:hidden' }}" data-sidebar-toggle @if ($role === 'member') data-member-sidebar-close @endif aria-label="Tutup sidebar" title="Tutup sidebar">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 18 18 6M6 6l12 12" /></svg>
         </button>
         @if ($role === 'cashier')
@@ -120,13 +157,22 @@
         </div>
     </div>
 
-    <nav class="min-h-0 flex-1 px-4 py-5 space-y-1 overflow-y-auto {{ $role === 'owner' ? 'scrollbar-hidden' : '' }}" aria-label="{{ $sidebar['navigationLabel'] }}">
+    <nav data-dashboard-sidebar-navigation class="min-h-0 flex-1 px-4 py-5 space-y-1 overflow-y-auto scrollbar-hidden" aria-label="{{ $sidebar['navigationLabel'] }}">
+        @php($previousRoleSection = null)
         @foreach ($sidebar['menus'] as $menu)
             @php($active = request()->routeIs($menu['active']))
-            <a href="{{ $menu['href'] }}" @if ($active) aria-current="page" @endif class="group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ $active ? 'bg-[#dfe7ff] text-[#1f2544] shadow-sm' : 'text-[#dfe7ff] hover:bg-white/10 hover:text-white' }}">
+            @if (isset($menu['role_section']) && $menu['role_section'] !== $previousRoleSection)
+                @php($sectionIsCurrentRole = $menu['role_section'] === $role)
+                <p data-dashboard-sidebar-role="{{ $menu['role_section'] }}" class="{{ $sectionIsCurrentRole ? '' : 'hidden' }} px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[.18em] text-[#98E4FF]">{{ $menu['role_section'] === 'member' ? 'Menu Member' : 'Menu Owner' }}</p>
+                @php($previousRoleSection = $menu['role_section'])
+            @endif
+            <a href="{{ $menu['href'] }}" @if (isset($menu['role_section'])) data-dashboard-sidebar-role="{{ $menu['role_section'] }}" @elseif ($public && in_array($role, ['member', 'owner'], true)) data-public-sidebar-role="{{ $role }}" @endif @if ($active) aria-current="page" @endif class="group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ isset($menu['role_section']) && $menu['role_section'] !== $role ? 'hidden' : '' }} {{ $active ? 'bg-[#dfe7ff] text-[#1f2544] shadow-sm' : 'text-[#dfe7ff] hover:bg-white/10 hover:text-white' }}">
                 @switch($menu['icon'])
                     @case('home')
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1v-9.5Z" /></svg>
+                        @break
+                    @case('dashboard')
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke-width="1.8"/></svg>
                         @break
                     @case('briefcase')
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5v7A2.5 2.5 0 0 1 17.5 18h-11A2.5 2.5 0 0 1 4 15.5v-7Zm0 0h16M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" /></svg>
@@ -174,17 +220,6 @@
                 <span>{{ $menu['label'] }}</span>
             </a>
         @endforeach
-        @if ($role === 'member')
-            <a href="{{ request()->routeIs('home') ? route('home') : route('owner.dashboard') }}" data-role-owner-sidebar-access @if (request()->routeIs('home')) data-public-sidebar-switch="owner" @endif class="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-medium text-[#dfe7ff] transition hover:bg-white/10 hover:text-white">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M5 10v9m4-9v9m6-9v9m4-9v9M3 21h18M4 7l8-4 8 4v3H4V7Z" /></svg>
-                <span>Buka sidebar Owner</span>
-            </a>
-        @elseif ($role === 'owner')
-            <a href="{{ request()->routeIs('home') ? route('home') : route('member.dashboard') }}" data-role-member-sidebar-access @if (request()->routeIs('home')) data-public-sidebar-switch="member" @endif class="mt-4 flex min-h-11 items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-medium text-[#dfe7ff] transition hover:bg-white/10 hover:text-white">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 21v-1a7 7 0 0 1 14 0v1" /></svg>
-                <span>Buka sidebar Member</span>
-            </a>
-        @endif
     </nav>
 
     <div class="shrink-0 border-t border-white/10 p-4">

@@ -1,7 +1,7 @@
 import { bootAuthForms, moveMemberPublicBrand } from './auth-forms';
 import { bootLivePages } from './live-pages';
 import { bootPos } from './pos';
-import { bootProducts } from './products';
+import { bootProducts, openPhotoLightbox } from './products';
 import { bootPromotions } from './promotions';
 import { bootCashierPromos } from './cashier-promos';
 import { bootMemberPages } from './member';
@@ -313,6 +313,62 @@ function initializePublicCart() {
     });
 }
 
+function initializeProductPhotoGalleries() {
+    document.querySelectorAll('[data-public-product-gallery]').forEach((gallery) => {
+        const mainPhoto = gallery.querySelector('[data-public-gallery-main]');
+        gallery.addEventListener('click', (event) => {
+            const thumbnail = event.target.closest('[data-public-gallery-photo]');
+            if (!thumbnail || !mainPhoto) {
+                return;
+            }
+
+            mainPhoto.src = thumbnail.dataset.publicGalleryPhoto;
+            mainPhoto.classList.remove('hidden');
+            gallery.querySelectorAll('[data-public-gallery-photo]').forEach((button) => {
+                const isSelected = button === thumbnail;
+                button.classList.toggle('is-selected', isSelected);
+                button.setAttribute('aria-pressed', String(isSelected));
+            });
+        });
+    });
+}
+
+function initializeProductDetailPhotoPreview() {
+    const detailRoots = document.querySelectorAll('[data-public-product-gallery], [data-product-detail]');
+    detailRoots.forEach((root) => {
+        const mainPhoto = root.querySelector('[data-public-gallery-main], [data-product-photo]');
+        if (!mainPhoto) {
+            return;
+        }
+
+        mainPhoto.tabIndex = 0;
+        mainPhoto.classList.add('is-zoomable');
+        mainPhoto.setAttribute('role', 'button');
+        mainPhoto.setAttribute('aria-label', `Perbesar ${mainPhoto.alt || 'foto produk'}`);
+
+        const showPhoto = () => {
+            const source = mainPhoto.currentSrc || mainPhoto.src;
+            if (source && !mainPhoto.classList.contains('hidden')) {
+                const photos = Array.from(root.querySelectorAll('[data-public-gallery-photo], [data-product-photo-choice]'))
+                    .map((thumbnail) => ({
+                        source: thumbnail.dataset.publicGalleryPhoto || thumbnail.querySelector('img')?.currentSrc || thumbnail.querySelector('img')?.src,
+                        label: mainPhoto.alt || 'Foto produk',
+                    }))
+                    .filter((photo) => photo.source);
+                openPhotoLightbox(source, mainPhoto.alt || 'Foto produk', photos);
+            }
+        };
+
+        mainPhoto.addEventListener('click', showPhoto);
+        mainPhoto.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                showPhoto();
+            }
+        });
+    });
+}
+
 function initializeCategoryProductCarousels() {
     document.querySelectorAll('[data-product-carousel].is-scrollable').forEach((carousel) => {
         let startX = 0;
@@ -398,8 +454,44 @@ document.addEventListener('DOMContentLoaded', () => {
     const mobileMenu = document.querySelector('[data-mobile-menu]');
     const mobileClose = document.querySelector('[data-mobile-close]');
     const sidebarToggles = document.querySelectorAll('[data-sidebar-toggle]');
-    const sidebarRoles = getSession()?.user?.roles?.map((role) => role.name) || [];
-    const activePublicSidebarIndex = sidebarRoles.includes('owner') ? 1 : 0;
+    const dashboardSidebarNavigation = document.querySelector('[data-dashboard-sidebar-navigation]');
+    const dashboardSidebarScrollKey = 'nivora.dashboard-sidebar-scroll';
+    let savedDashboardSidebarScrollPosition = 0;
+    if (dashboardSidebarNavigation) {
+        try {
+            savedDashboardSidebarScrollPosition = Number(window.sessionStorage.getItem(dashboardSidebarScrollKey) || 0);
+        } catch {
+            // The sidebar still works if browser storage is unavailable.
+        }
+
+        dashboardSidebarNavigation.addEventListener('click', (event) => {
+            if (!event.target.closest('a')) {
+                return;
+            }
+
+            try {
+                window.sessionStorage.setItem(dashboardSidebarScrollKey, String(dashboardSidebarNavigation.scrollTop));
+                const roleMenuLink = event.target.closest('[data-dashboard-sidebar-role]');
+                if (roleMenuLink) {
+                    window.localStorage.setItem('nivora.public-sidebar-role', roleMenuLink.dataset.dashboardSidebarRole);
+                }
+            } catch {
+                // Navigation still works if browser storage is unavailable.
+            }
+        });
+    }
+    const sidebarSession = getSession();
+    const sidebarRoles = sidebarSession?.user?.roles?.map((role) => role.name) || [];
+    let savedPublicSidebarRole = null;
+    try {
+        savedPublicSidebarRole = window.localStorage.getItem('nivora.public-sidebar-role');
+    } catch {
+        savedPublicSidebarRole = null;
+    }
+    const hasMemberAndOwnerSidebar = sidebarRoles.includes('member') && sidebarRoles.includes('owner');
+    const activePublicSidebarIndex = hasMemberAndOwnerSidebar
+        ? 0
+        : savedPublicSidebarRole === 'member' && sidebarRoles.includes('member') ? 0 : sidebarRoles.includes('owner') ? 1 : 0;
     let memberPublicSidebar = document.querySelectorAll('[data-member-public-sidebar]')[activePublicSidebarIndex];
     let sidebarDrawer = memberPublicSidebar?.querySelector('[data-sidebar-drawer]') || document.querySelector('[data-sidebar-drawer]');
     let sidebarOverlay = memberPublicSidebar?.querySelector('[data-sidebar-overlay]') || document.querySelector('[data-sidebar-overlay]');
@@ -408,14 +500,49 @@ document.addEventListener('DOMContentLoaded', () => {
     const publicBrandSlot = document.querySelector('[data-public-brand-slot]');
     const cashierSidebarToggles = document.querySelectorAll('[data-cashier-sidebar-toggle]');
     const isCashierDashboard = document.body.dataset.roleDashboard === 'cashier';
+    const isOwnerMemberDashboard = ['owner', 'member'].includes(document.body.dataset.roleDashboard);
+    const dashboardSidebarContent = document.querySelector('[data-dashboard-content]');
+    let dashboardSidebarIsClosed = false;
+    if (isOwnerMemberDashboard) {
+        try {
+            dashboardSidebarIsClosed = window.localStorage.getItem('nivora.dashboard-sidebar-closed') === 'true';
+        } catch {
+            dashboardSidebarIsClosed = false;
+        }
+
+        document.documentElement.classList.toggle('dashboard-sidebar-closed', dashboardSidebarIsClosed);
+        sidebarDrawer?.classList.toggle('-translate-x-full', dashboardSidebarIsClosed);
+        dashboardSidebarContent?.classList.toggle('lg:pl-72', !dashboardSidebarIsClosed);
+        sidebarToggles.forEach((toggle) => {
+            toggle.setAttribute('aria-expanded', String(!dashboardSidebarIsClosed));
+            toggle.setAttribute('aria-label', dashboardSidebarIsClosed ? 'Buka sidebar' : 'Tutup sidebar');
+            toggle.title = dashboardSidebarIsClosed ? 'Buka sidebar' : 'Tutup sidebar';
+        });
+    }
     let sidebarTransitionToken = 0;
     let memberSidebarIsClosing = false;
+
+    document.querySelectorAll('[data-public-sidebar-role]').forEach((sidebarLink) => {
+        sidebarLink.addEventListener('click', () => {
+            try {
+                window.localStorage.setItem('nivora.public-sidebar-role', sidebarLink.dataset.publicSidebarRole);
+            } catch {
+                // Navigation still works when the browser blocks local storage.
+            }
+        });
+    });
 
     document.querySelectorAll('[data-public-sidebar-switch]').forEach((switchLink) => {
         switchLink.addEventListener('click', async (event) => {
             event.preventDefault();
             const nextIndex = switchLink.dataset.publicSidebarSwitch === 'owner' ? 1 : 0;
             const nextSidebar = document.querySelectorAll('[data-member-public-sidebar]')[nextIndex];
+
+            try {
+                window.localStorage.setItem('nivora.public-sidebar-role', nextIndex === 1 ? 'owner' : 'member');
+            } catch {
+                // Sidebar switching still works for this page when storage is unavailable.
+            }
 
             if (!nextSidebar || nextSidebar === memberPublicSidebar) {
                 return;
@@ -439,6 +566,15 @@ document.addEventListener('DOMContentLoaded', () => {
             sidebarDrawer = nextDrawer;
             sidebarOverlay = nextSidebar.querySelector('[data-sidebar-overlay]');
             memberBrandSlot = nextBrandSlot;
+            document.querySelectorAll('[data-public-sidebar-choice]').forEach((choice) => {
+                const isSelected = choice.dataset.publicSidebarChoice === switchLink.dataset.publicSidebarSwitch;
+                choice.classList.toggle('border-[#98E4FF]', isSelected);
+                choice.classList.toggle('bg-[#dfe7ff]', isSelected);
+                choice.classList.toggle('text-[#1f2544]', isSelected);
+                choice.classList.toggle('border-white/15', !isSelected);
+                choice.classList.toggle('text-[#dfe7ff]', !isSelected);
+                choice.setAttribute('aria-current', isSelected ? 'page' : 'false');
+            });
         });
     });
 
@@ -516,7 +652,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (sidebarDrawer) sidebarDrawer.classList.add('-translate-x-full');
         if (sidebarOverlay && !isMemberPublicSidebar) sidebarOverlay.classList.add('hidden');
-        sidebarToggles.forEach((toggle) => toggle.setAttribute('aria-expanded', 'false'));
+        sidebarToggles.forEach((toggle) => {
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.setAttribute('aria-label', 'Buka sidebar');
+            toggle.title = 'Buka sidebar';
+        });
         document.querySelector('[data-member-sidebar-trigger]')?.setAttribute('aria-label', 'Buka sidebar');
         document.querySelector('[data-member-sidebar-trigger]')?.setAttribute('title', 'Buka sidebar');
 
@@ -524,6 +664,19 @@ document.addEventListener('DOMContentLoaded', () => {
             document.documentElement.classList.add('member-public-sidebar-closed');
             document.documentElement.classList.remove('member-public-sidebar-open');
             publicContent?.classList.remove('lg:pl-72');
+            try {
+                window.localStorage.setItem('nivora.public-sidebar-open', 'false');
+            } catch {
+                // The sidebar still closes for this page when storage is unavailable.
+            }
+        } else if (isOwnerMemberDashboard) {
+            document.documentElement.classList.add('dashboard-sidebar-closed');
+            dashboardSidebarContent?.classList.remove('lg:pl-72');
+            try {
+                window.localStorage.setItem('nivora.dashboard-sidebar-closed', 'true');
+            } catch {
+                // The sidebar still closes for this page when storage is unavailable.
+            }
         }
     };
 
@@ -536,7 +689,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (sidebarDrawer) sidebarDrawer.classList.remove('-translate-x-full');
         if (sidebarOverlay && !isMemberPublicSidebar) sidebarOverlay.classList.remove('hidden');
-        sidebarToggles.forEach((toggle) => toggle.setAttribute('aria-expanded', 'true'));
+        sidebarToggles.forEach((toggle) => {
+            toggle.setAttribute('aria-expanded', 'true');
+            toggle.setAttribute('aria-label', 'Tutup sidebar');
+            toggle.title = 'Tutup sidebar';
+        });
         document.querySelector('[data-member-sidebar-trigger]')?.setAttribute('aria-label', 'Tutup sidebar');
         document.querySelector('[data-member-sidebar-trigger]')?.setAttribute('title', 'Tutup sidebar');
 
@@ -544,6 +701,11 @@ document.addEventListener('DOMContentLoaded', () => {
             document.documentElement.classList.remove('member-public-sidebar-closed');
             document.documentElement.classList.add('member-public-sidebar-open');
             publicContent?.classList.add('lg:pl-72');
+            try {
+                window.localStorage.setItem('nivora.public-sidebar-open', 'true');
+            } catch {
+                // The sidebar still opens for this page when storage is unavailable.
+            }
             const transitionToken = ++sidebarTransitionToken;
 
             window.setTimeout(() => {
@@ -551,6 +713,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     moveMemberPublicBrand(memberBrandSlot);
                 }
             }, 80);
+        } else if (isOwnerMemberDashboard) {
+            document.documentElement.classList.remove('dashboard-sidebar-closed');
+            dashboardSidebarContent?.classList.add('lg:pl-72');
+            try {
+                window.localStorage.setItem('nivora.dashboard-sidebar-closed', 'false');
+            } catch {
+                // The sidebar still opens for this page when storage is unavailable.
+            }
         }
     };
 
@@ -618,6 +788,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     bootAuthForms();
+    if (dashboardSidebarNavigation) {
+        requestAnimationFrame(() => {
+            dashboardSidebarNavigation.scrollTop = savedDashboardSidebarScrollPosition;
+        });
+    }
     bootLivePages();
     bootProducts();
     bootPromotions();
@@ -626,5 +801,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bootMemberPages();
     bootStoreAdvisor();
     initializePublicCart();
+    initializeProductPhotoGalleries();
+    initializeProductDetailPhotoPreview();
     initializeCategoryProductCarousels();
 });

@@ -39,7 +39,12 @@ class MemberDirectoryController extends ApiController
     {
         $business = Business::query()->whereKey($business)->where('status', 'active')->firstOrFail();
         $locations = $business->status === 'active' ? collect([$business]) : collect();
-        $products = $business->products()->where('is_active', true)->with('category:id,name')->orderBy('name')->get();
+        $products = $business->products()
+            ->where('is_active', true)
+            ->with(['category:id,name,icon,icon_url', 'categories:id,name,icon,icon_url'])
+            ->withSum(['saleItems as completed_sold_quantity' => fn (Builder $query) => $query->whereHas('sale', fn (Builder $saleQuery) => $saleQuery->where('status', 'completed'))], 'quantity')
+            ->orderBy('name')
+            ->get();
         $inventory = Inventory::query()
             ->with('outlet:id,name,location_name,address,status')
             ->whereIn('product_id', $products->modelKeys())
@@ -83,8 +88,17 @@ class MemberDirectoryController extends ApiController
                 'image_url' => $this->publicProductImage($product->image, $product->image_disk ?: 'public'),
                 'description' => $product->description,
                 'category' => $product->category?->name,
+                'category_icon' => $product->category?->icon,
+                'category_icon_url' => $product->category?->icon_url,
+                'categories' => $product->categories->map(fn ($category): array => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'icon' => $category->icon,
+                    'icon_url' => $category->icon_url,
+                ])->values(),
                 'selling_price' => $product->selling_price,
                 'unit' => $product->unit,
+                'completed_sold_quantity' => (int) ($product->completed_sold_quantity ?? 0),
                 'stock_by_outlet' => $inventory->get($product->id, collect())->map(fn ($row): array => [
                     'business_id' => $row->business_id,
                     'outlet_id' => $row->business_id,
@@ -108,7 +122,7 @@ class MemberDirectoryController extends ApiController
         $product = Product::query()->whereKey($product)
             ->where('is_active', true)
             ->whereHas('business', fn (Builder $query) => $query->where('status', 'active'))
-            ->with(['business:id,name,business_type,address,phone,location_name', 'category:id,name,icon,icon_url', 'inventories.outlet:id,name,location_name,address,status'])
+            ->with(['business:id,name,business_type,address,phone,location_name', 'category:id,name,icon,icon_url', 'categories:id,name,icon,icon_url', 'inventories.outlet:id,name,location_name,address,status'])
             ->firstOrFail();
 
         return $this->success([
@@ -123,6 +137,12 @@ class MemberDirectoryController extends ApiController
             'category' => $product->category?->name,
             'category_icon' => $product->category?->icon ?: 'package',
             'category_icon_url' => $product->category?->icon_url,
+            'categories' => $product->categories->map(fn ($category): array => [
+                'id' => $category->id,
+                'name' => $category->name,
+                'icon' => $category->icon,
+                'icon_url' => $category->icon_url,
+            ])->values(),
             'selling_price' => $product->selling_price,
             'unit' => $product->unit,
             'business' => $product->business,

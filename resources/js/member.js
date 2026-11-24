@@ -46,9 +46,15 @@ function initializeBusinessDetail(root) {
     apiRequest(`/directory/businesses/${encodeURIComponent(root.dataset.memberBusinessDetail)}`)
         .then(({ data }) => {
             const business = data.business;
+            const products = data.products || [];
+            const outlets = data.outlets || [];
+            const promotions = data.promotions || [];
             root.querySelector('[data-store-name]').textContent = business.name;
             root.querySelector('[data-store-type]').textContent = business.business_type || 'Bisnis lokal';
             root.querySelector('[data-store-address]').textContent = business.address || 'Alamat belum dicantumkan';
+            root.querySelector('[data-store-product-count]').textContent = new Intl.NumberFormat('id-ID').format(products.length);
+            root.querySelector('[data-store-location-count]').textContent = new Intl.NumberFormat('id-ID').format(outlets.length);
+            root.querySelector('[data-store-promo-count]').textContent = new Intl.NumberFormat('id-ID').format(promotions.length);
             const mapsLink = root.querySelector('[data-store-maps]');
             if (mapsLink && business.maps_url) {
                 mapsLink.href = business.maps_url;
@@ -67,19 +73,86 @@ function initializeBusinessDetail(root) {
             }
 
             const outletContainer = root.querySelector('[data-store-outlets]');
-            outletContainer.innerHTML = data.outlets.length ? data.outlets.map((outlet) => `
+            outletContainer.innerHTML = outlets.length ? outlets.map((outlet) => `
                 <article class="public-info-card"><span class="public-info-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5M5 9.5V20h14V9.5M9 20v-6h6v6"/></svg></span><div><h3>${escapeHtml(outlet.name)}</h3><p>${escapeHtml(outlet.address || 'Alamat belum dicantumkan')}</p><small>${escapeHtml(outlet.phone || 'Telepon belum tersedia')}</small>${outlet.maps_url ? `<a class="public-map-link" href="${escapeHtml(outlet.maps_url)}" target="_blank" rel="noopener noreferrer">Buka lokasi di Google Maps <span aria-hidden="true">↗</span></a>` : ''}</div></article>
             `).join('') : '<div class="public-info-empty">Informasi lokasi toko belum tersedia.</div>';
 
             const promoContainer = root.querySelector('[data-store-promotions]');
-            promoContainer.innerHTML = data.promotions.length ? data.promotions.map((promo) => `
+            promoContainer.innerHTML = promotions.length ? promotions.map((promo) => `
                 <article class="public-promotion-card"><span class="public-promotion-mark" aria-hidden="true">%</span><div><h3>${escapeHtml(promo.name)}</h3><p>Diskon ${escapeHtml(promo.discount_value)}%${Number(promo.min_transaction) > 0 ? ` · minimal ${escapeHtml(formatRupiah(promo.min_transaction))}` : ''}</p><small>Berakhir ${escapeHtml(formatDate(promo.end_date))}</small></div></article>
             `).join('') : '<div class="public-info-empty">Belum ada promo aktif.</div>';
 
             const productContainer = root.querySelector('[data-store-products]');
-            productContainer.innerHTML = data.products.length ? data.products.map((product) => `
-                <article class="public-detail-product"><div class="public-detail-product-photo">${product.image_url ? `<img src="${escapeHtml(product.image_url)}" alt="Foto ${escapeHtml(product.name)}" loading="lazy" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')"><svg class="hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v9m8-4.5-8 4.5-8-4.5"/></svg>` : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v9m8-4.5-8 4.5-8-4.5"/></svg>'}</div><div class="public-detail-product-body"><p class="public-detail-product-category">${escapeHtml(product.category || 'Tanpa kategori')}</p><h3>${escapeHtml(product.name)}</h3><p class="public-detail-product-description">${escapeHtml(product.description || 'Deskripsi belum tersedia.')}</p><strong>${escapeHtml(formatRupiah(product.selling_price))} <small>/ ${escapeHtml(product.unit || 'unit')}</small></strong><div class="public-detail-product-stock">${product.stock_by_outlet.length ? product.stock_by_outlet.map((stock) => `<p><span>${escapeHtml(stock.outlet_name || 'Toko')}</span><span>${Number(stock.stock).toLocaleString('id-ID')} tersedia</span></p>`).join('') : '<p><span>Stok</span><span>Belum dicatat</span></p>'}</div><a href="/product/${Number(product.id)}" class="public-detail-product-link">Lihat detail produk <span aria-hidden="true">→</span></a></div></article>
-            `).join('') : '<div class="public-info-empty">Belum ada produk aktif.</div>';
+            const productSearch = root.querySelector('[data-store-product-search]');
+            const productCategory = root.querySelector('[data-store-product-category]');
+            const productResults = root.querySelector('[data-store-product-results]');
+            const productCategories = [...new Set(products.flatMap((product) => product.categories?.length ? product.categories.map((category) => category.name) : [product.category]).filter(Boolean))]
+                .sort((first, second) => first.localeCompare(second, 'id'));
+            productCategory.innerHTML = `<option value="">Semua kategori</option>${productCategories.map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('')}`;
+
+            const renderStoreProducts = () => {
+                const searchTerm = productSearch.value.trim().toLocaleLowerCase('id-ID');
+                const selectedCategory = productCategory.value;
+                const visibleProducts = products.filter((product) => {
+                    const productCategoryNames = product.categories?.length ? product.categories.map((category) => category.name) : [product.category];
+                    const matchesSearch = !searchTerm || `${product.name} ${product.description || ''} ${productCategoryNames.join(' ')}`.toLocaleLowerCase('id-ID').includes(searchTerm);
+                    const matchesCategory = !selectedCategory || productCategoryNames.includes(selectedCategory);
+
+                    return matchesSearch && matchesCategory;
+                });
+
+                productResults.textContent = `${visibleProducts.length} dari ${products.length} produk`;
+                productContainer.innerHTML = visibleProducts.length ? visibleProducts.map((product) => {
+                    const categoryIconPaths = {
+                        coffee: '<path d="M5 8h12l-1 12H7L5 8Z"/><path d="M17 10h1a2 2 0 1 1 0 4h-1M8 4v2m4-2v2"/>',
+                        'bowl-hot': '<path d="M4 12h16l-2 7H6l-2-7Z"/><path d="M3 12a9 9 0 0 1 18 0M8 3v3m4-4v4m4-3v3"/>',
+                        leaf: '<path d="M20 4c-8 0-14 3-14 10a6 6 0 0 0 6 6c7 0 10-6 8-16Z"/><path d="M4 21c3-5 7-8 12-11"/>',
+                        closet: '<path d="m12 3 7 3-2 4-2-1v12H9V9l-2 1-2-4 7-3Z"/><path d="M12 4v3"/>',
+                        brush: '<path d="m14 4 6 6M12 6l6 6M4 20l8-8 4 4-8 8H4v-4Z"/><path d="m3 21 2-2"/>',
+                        'mobile-alt': '<rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 5h4m-3 13h2"/>',
+                        'home-alt-2': '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/>',
+                    };
+                    const categoryIcon = categoryIconPaths[product.category_icon] || '<path d="m4 7 8-4 8 4v10l-8 4-8-4V7Z"/><path d="m4 7 8 4 8-4M12 11v10"/>';
+                    const categoryIconMarkup = `<svg data-category-icon-fallback class="${product.category_icon_url ? 'hidden' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${categoryIcon}</svg>`;
+                    const categoryIconUrl = product.category_icon_url ? `<img data-category-icon-image src="${escapeHtml(product.category_icon_url)}" alt="" loading="lazy" onerror="this.remove(); this.nextElementSibling.classList.remove('hidden')">` : '';
+                    const productImage = product.image_url
+                        ? `<img src="${escapeHtml(product.image_url)}" alt="Foto ${escapeHtml(product.name)}" loading="lazy" class="h-full w-full object-cover p-0 transition duration-500 group-hover:scale-[1.025]" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden')"><div class="public-product-placeholder hidden h-full w-full items-center justify-center text-[#687EFF]">${categoryIconUrl}${categoryIconMarkup}</div>`
+                        : `<div class="public-product-placeholder flex h-full w-full items-center justify-center text-[#687EFF]">${categoryIconUrl}${categoryIconMarkup}</div>`;
+                    const soldQuantity = new Intl.NumberFormat('id-ID').format(Number(product.completed_sold_quantity) || 0);
+                    const productPrice = `Rp${Number(product.selling_price || 0).toLocaleString('id-ID')}`;
+
+                    return `
+                        <article class="public-product-card public-product-animate group overflow-hidden rounded-[22px] border border-[#e7ebff] bg-white shadow-[0_12px_32px_rgba(31,37,68,.045)] transition duration-300 hover:-translate-y-1 hover:border-[#c5d0ff] hover:shadow-[0_20px_42px_rgba(31,37,68,.1)]">
+                            <div class="public-product-photo-frame relative aspect-square overflow-hidden">
+                                <a href="/product/${Number(product.id)}" class="public-product-photo-stage relative block h-full overflow-hidden rounded-[22px]" aria-label="Lihat ${escapeHtml(product.name)}">
+                                    ${productImage}
+                                </a>
+                            </div>
+                            <div class="public-product-card-body p-4">
+                                <a href="/product/${Number(product.id)}" class="block min-w-0" aria-label="Detail ${escapeHtml(product.name)}">
+                                    <h3 class="truncate text-sm font-semibold text-[#20284a] transition group-hover:text-[#536dfe]">${escapeHtml(product.name)}</h3>
+                                    <p class="public-product-description mt-1 line-clamp-2 min-h-9 text-xs text-[#7b8299]">${escapeHtml(product.description || 'Produk pilihan dari bisnis lokal.')}</p>
+                                </a>
+                                <div class="public-product-proof-row" aria-label="Informasi rating dan penjualan">
+                                    <span class="public-product-rating" aria-label="Belum ada rating"><span aria-hidden="true">☆☆☆☆☆</span><small>Belum ada rating</small></span>
+                                    <span class="public-product-sold"><strong>${soldQuantity}</strong> terjual</span>
+                                </div>
+                                <div class="mt-3 flex items-center justify-between gap-2">
+                                    <strong class="truncate text-sm font-bold text-[#25345d]">${productPrice}</strong>
+                                    <button type="button" data-cart-add data-product-id="${Number(product.id)}" data-product-name="${escapeHtml(product.name)}" data-product-price="${Number(product.selling_price || 0)}" data-product-image="${escapeHtml(product.image_url || '')}" aria-label="Masukkan ${escapeHtml(product.name)} ke keranjang" class="public-product-cart-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f20d2d] text-white shadow-sm transition hover:bg-[#d90021] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-200">
+                                        <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.5L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+                                    </button>
+                                </div>
+                                <span class="public-product-card-watermark" aria-hidden="true">N</span>
+                            </div>
+                        </article>
+                    `;
+                }).join('') : `<div class="public-info-empty">${products.length ? 'Produk tidak ditemukan. Coba kata kunci atau kategori lain.' : 'Belum ada produk aktif.'}</div>`;
+            };
+
+            productSearch.addEventListener('input', renderStoreProducts);
+            productCategory.addEventListener('change', renderStoreProducts);
+            renderStoreProducts();
 
             root.querySelector('[data-member-detail-loading]').classList.add('hidden');
             root.querySelector('[data-member-detail-content]').classList.remove('hidden');

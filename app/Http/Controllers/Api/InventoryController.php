@@ -19,7 +19,7 @@ class InventoryController extends ApiController
         $business = $this->business($request);
         $perPage = min(100, max(1, $request->integer('limit', 20)));
         $query = Inventory::query()
-            ->with(['product.category', 'outlet'])
+            ->with(['product.category', 'product.categories', 'outlet'])
             ->whereHas('product', fn ($q) => $q->where('business_id', $business->id))
             ->where('business_id', $business->id);
 
@@ -105,7 +105,7 @@ class InventoryController extends ApiController
                 ]);
             }
 
-            return $inventory->fresh()->load(['product.category', 'outlet']);
+            return $inventory->fresh()->load(['product.category', 'product.categories', 'outlet']);
         });
 
         if ($becameAvailable) {

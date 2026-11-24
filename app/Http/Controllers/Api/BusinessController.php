@@ -25,6 +25,8 @@ class BusinessController extends ApiController
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string'],
             'maps_url' => ['sometimes', 'nullable', 'url', 'max:2048', 'regex:~^https?://(?:(?:www\\.)?google\\.[a-z.]+/maps(?:/|\\?|$)|maps\\.google\\.[a-z.]+/|maps\\.app\\.goo\\.gl/|goo\\.gl/maps/)~i'],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
             'logo' => ['nullable', 'string', 'max:255'],
             'status' => ['sometimes', 'in:active,inactive'],
         ]);

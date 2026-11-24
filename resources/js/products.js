@@ -1,5 +1,113 @@
 import { apiMessage, apiRequest, escapeHtml, formatRupiah, pagedItems, requireSession } from './nivora-api';
 
+let photoLightbox;
+let photoLightboxItems = [];
+let photoLightboxIndex = 0;
+
+export function openPhotoLightbox(source, label, photos = []) {
+    if (!photoLightbox) {
+        photoLightbox = document.createElement('div');
+        photoLightbox.className = 'fixed inset-0 z-[200] hidden items-center justify-center bg-[#101633]/85 p-4 backdrop-blur-sm';
+        photoLightbox.setAttribute('role', 'dialog');
+        photoLightbox.setAttribute('aria-modal', 'true');
+        photoLightbox.setAttribute('aria-label', 'Pratinjau foto produk');
+        photoLightbox.innerHTML = '<button type="button" data-photo-lightbox-close class="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-3xl leading-none text-white transition hover:bg-white/25" aria-label="Tutup pratinjau">×</button><button type="button" data-photo-lightbox-previous class="photo-lightbox-navigation photo-lightbox-previous" aria-label="Foto sebelumnya">‹</button><img data-photo-lightbox-image alt="Foto produk ukuran besar" draggable="false" class="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"><button type="button" data-photo-lightbox-next class="photo-lightbox-navigation photo-lightbox-next" aria-label="Foto berikutnya">›</button><div class="photo-lightbox-caption"><p data-photo-lightbox-label></p><small data-photo-lightbox-count></small></div>';
+        document.body.append(photoLightbox);
+
+        const close = () => {
+            photoLightbox.classList.add('hidden');
+            photoLightbox.classList.remove('flex');
+            photoLightbox.querySelector('[data-photo-lightbox-image]').removeAttribute('src');
+        };
+
+        const showIndex = (index) => {
+            if (!photoLightboxItems.length) {
+                return;
+            }
+
+            photoLightboxIndex = (index + photoLightboxItems.length) % photoLightboxItems.length;
+            const item = photoLightboxItems[photoLightboxIndex];
+            photoLightbox.querySelector('[data-photo-lightbox-image]').src = item.source;
+            photoLightbox.querySelector('[data-photo-lightbox-label]').textContent = item.label;
+            photoLightbox.querySelector('[data-photo-lightbox-count]').textContent = `${photoLightboxIndex + 1} / ${photoLightboxItems.length}`;
+        };
+
+        photoLightbox.addEventListener('click', (event) => {
+            if (event.target.closest('[data-photo-lightbox-previous]')) {
+                showIndex(photoLightboxIndex - 1);
+                return;
+            }
+            if (event.target.closest('[data-photo-lightbox-next]')) {
+                showIndex(photoLightboxIndex + 1);
+                return;
+            }
+            if (event.target === photoLightbox || event.target.closest('[data-photo-lightbox-close]')) {
+                close();
+            }
+        });
+
+        let pointerStartX = null;
+        const previewImage = photoLightbox.querySelector('[data-photo-lightbox-image]');
+        previewImage.addEventListener('pointerdown', (event) => {
+            pointerStartX = event.clientX;
+        });
+        previewImage.addEventListener('pointerup', (event) => {
+            if (pointerStartX === null) {
+                return;
+            }
+
+            const swipeDistance = event.clientX - pointerStartX;
+            pointerStartX = null;
+            if (Math.abs(swipeDistance) >= 48) {
+                showIndex(photoLightboxIndex + (swipeDistance < 0 ? 1 : -1));
+            }
+        });
+        previewImage.addEventListener('pointercancel', () => {
+            pointerStartX = null;
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (photoLightbox.classList.contains('hidden')) {
+                return;
+            }
+            if (event.key === 'Escape') {
+                close();
+            } else if (event.key === 'ArrowLeft') {
+                showIndex(photoLightboxIndex - 1);
+            } else if (event.key === 'ArrowRight') {
+                showIndex(photoLightboxIndex + 1);
+            }
+        });
+    }
+
+    const normalizeSource = (value) => {
+        try {
+            return new URL(value, document.baseURI).href;
+        } catch {
+            return value;
+        }
+    };
+    photoLightboxItems = (photos.length ? photos : [{ source, label }])
+        .filter((photo) => photo?.source)
+        .map((photo) => ({ source: photo.source, label: photo.label || label }));
+    if (photoLightboxItems.length === 0) {
+        photoLightboxItems = [{ source, label }];
+    }
+    const selectedIndex = photoLightboxItems.findIndex((photo) => normalizeSource(photo.source) === normalizeSource(source));
+    photoLightboxIndex = selectedIndex >= 0 ? selectedIndex : 0;
+    const showSelectedPhoto = photoLightboxItems[photoLightboxIndex];
+    const previewImage = photoLightbox.querySelector('[data-photo-lightbox-image]');
+    previewImage.src = showSelectedPhoto.source;
+    photoLightbox.querySelector('[data-photo-lightbox-label]').textContent = showSelectedPhoto.label;
+    photoLightbox.querySelector('[data-photo-lightbox-count]').textContent = `${photoLightboxIndex + 1} / ${photoLightboxItems.length}`;
+    const hasMultiplePhotos = photoLightboxItems.length > 1;
+    photoLightbox.querySelector('[data-photo-lightbox-previous]').hidden = !hasMultiplePhotos;
+    photoLightbox.querySelector('[data-photo-lightbox-next]').hidden = !hasMultiplePhotos;
+    photoLightbox.classList.remove('hidden');
+    photoLightbox.classList.add('flex');
+    photoLightbox.querySelector('[data-photo-lightbox-close]').focus();
+}
+
 export function bindPhotoDropzone(root, initialPhoto = null, initialPhotos = []) {
     const input = root.querySelector('[data-product-photo]');
     const preview = root.querySelector('[data-photo-preview]');
@@ -36,6 +144,9 @@ export function bindPhotoDropzone(root, initialPhoto = null, initialPhotos = [])
         ];
         previewList.classList.toggle('hidden', photos.length === 0);
         previewList.classList.toggle('flex', photos.length > 0);
+        preview.classList.toggle('hidden', photos.length > 1);
+        empty.classList.toggle('hidden', photos.length > 0);
+        changeHint?.classList.toggle('hidden', photos.length === 0);
         if (photos.length > 0) {
             const count = document.createElement('p');
             count.className = 'w-full text-xs font-semibold text-[#59617d]';
@@ -43,19 +154,31 @@ export function bindPhotoDropzone(root, initialPhoto = null, initialPhotos = [])
             previewList.append(count);
         }
         photos.forEach(({ url, label }) => {
-            const item = document.createElement('div');
-            item.className = 'flex items-center gap-2 rounded-xl border border-[#e4e8f4] bg-white p-2';
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'pointer-events-auto relative h-16 w-16 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-[#e4e8f4] bg-white transition hover:scale-105 hover:ring-2 hover:ring-[#687EFF]';
+            item.setAttribute('aria-label', `Perbesar ${label}`);
+            item.dataset.photoPreviewSource = url;
+            item.dataset.photoPreviewLabel = label;
             const image = document.createElement('img');
             image.src = url;
             image.alt = '';
-            image.className = 'h-12 w-12 rounded-lg object-cover';
+            image.className = 'h-full w-full object-cover';
             const caption = document.createElement('span');
-            caption.className = 'max-w-48 truncate text-xs text-[#59617d]';
+            caption.className = 'absolute inset-x-0 bottom-0 truncate bg-[#1f2544]/75 px-1 py-0.5 text-[9px] text-white';
             caption.textContent = label;
+            item.title = label;
             item.append(image, caption);
             previewList.append(item);
         });
     };
+
+    previewList?.addEventListener('click', (event) => {
+        const item = event.target.closest('[data-photo-preview-source]');
+        if (item) {
+            openPhotoLightbox(item.dataset.photoPreviewSource, item.dataset.photoPreviewLabel || 'Foto produk');
+        }
+    });
 
     const showPhoto = (source) => {
         preview.classList.toggle('hidden', !source);
@@ -190,7 +313,7 @@ function initializeProductList(root) {
             return `<tr class="transition hover:bg-[#fafbff]">
                 <td class="px-6 py-4"><div class="flex items-center gap-3">${photoMarkup}<span class="min-w-0"><span class="block truncate text-sm font-semibold text-[#283052]">${escapeHtml(product.name)}</span><span class="mt-0.5 block max-w-[260px] truncate text-xs text-[#8a91a9]">${escapeHtml(product.description || 'Tidak ada deskripsi')}</span></span></div></td>
                 <td class="px-4 py-4 text-sm font-medium text-[#58617f]">${escapeHtml(product.sku)}</td>
-                <td class="px-4 py-4 text-sm text-[#66708d]">${escapeHtml(product.category?.name || '—')}</td>
+                <td class="px-4 py-4 text-sm text-[#66708d]">${escapeHtml(product.categories?.map((category) => category.name).join(', ') || product.category?.name || '—')}</td>
                 <td class="px-4 py-4 text-sm font-semibold text-[#283052]">${formatRupiah(product.selling_price)}</td>
                 <td class="px-4 py-4 text-sm font-medium text-[#58617f]">${stock} ${escapeHtml(product.unit || '')}</td>
                 <td class="px-4 py-4">${badge}</td>
@@ -283,6 +406,7 @@ function initializeProductCreate(root) {
 
     const form = root.querySelector('[data-product-form]');
     const categorySelect = root.querySelector('[data-product-category]');
+    const primaryCategoryInput = root.querySelector('[data-primary-product-category]');
     const outletSelect = root.querySelector('[data-product-outlet]');
     const state = { outlets: [] };
     const photoDropzone = root.querySelector('[data-photo-dropzone]');
@@ -331,8 +455,12 @@ function initializeProductCreate(root) {
             const categories = categoriesResponse?.data || [];
             state.outlets = pagedItems(outletsResponse).filter((outlet) => outlet.status === 'active');
             categorySelect.innerHTML = categories.length
-                ? `<option value="">Pilih kategori</option>${categories.map((category) => `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join('')}`
-                : '<option value="">Belum ada kategori dari Super Admin</option>';
+                ? categories.map((category) => `<label class="flex cursor-pointer items-center gap-3 rounded-lg border border-[#e8ecf7] bg-white px-3 py-2.5 text-sm font-medium text-[#303858] transition hover:border-[#b8c5ff] hover:bg-[#f7f8ff]"><input type="checkbox" name="category_ids[]" value="${Number(category.id)}" class="h-4 w-4 rounded border-[#cbd3e8] text-[#536dfe] focus:ring-[#536dfe]/20"><span>${escapeHtml(category.name)}</span></label>`).join('')
+                : '<p class="text-sm text-[#8a91a9]">Belum ada kategori dari Super Admin.</p>';
+
+            categorySelect.addEventListener('change', () => {
+                primaryCategoryInput.value = categorySelect.querySelector('input[name="category_ids[]"]:checked')?.value || '';
+            });
 
             if (categories.length === 0) {
                 showMessage('Belum ada kategori produk. Hubungi Super Admin untuk menambahkan kategori terlebih dahulu.', true);
@@ -350,6 +478,11 @@ function initializeProductCreate(root) {
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (!categorySelect.querySelector('input[name="category_ids[]"]:checked')) {
+            showMessage('Pilih setidaknya satu kategori untuk produk ini.', true);
+            categorySelect.querySelector('input[name="category_ids[]"]')?.focus();
+            return;
+        }
         const submitButton = form.querySelector('[type="submit"]');
         submitButton.disabled = true;
         const originalLabel = submitButton.innerHTML;

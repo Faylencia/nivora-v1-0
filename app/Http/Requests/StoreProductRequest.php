@@ -21,7 +21,9 @@ class StoreProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'category_id' => ['nullable', 'required_without:category_ids', 'integer', 'exists:categories,id'],
+            'category_ids' => ['required_without:category_id', 'array', 'min:1'],
+            'category_ids.*' => ['required', 'integer', 'distinct', 'exists:categories,id'],
             'sku' => ['required', 'string', 'max:80'],
             'barcode' => ['nullable', 'string', 'max:100'],
             'name' => ['required', 'string', 'max:150'],

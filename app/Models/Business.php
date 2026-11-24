@@ -18,6 +18,8 @@ class Business extends Model
         'phone',
         'address',
         'maps_url',
+        'latitude',
+        'longitude',
         'logo',
         'status',
     ];

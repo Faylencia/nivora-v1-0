@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Profil Bisnis Lokal - Nivora')
+@section('title', $business->name.' - Profil Toko Nivora')
 
 @section('content')
     <section class="public-business-detail-page" data-member-business-detail="{{ $business->id }}" aria-label="Profil bisnis lokal">
@@ -26,6 +26,10 @@
         <div data-member-detail-content class="public-business-profile hidden">
             <header class="public-business-profile-hero">
                 <div class="public-profile-ambient" aria-hidden="true"><span></span><span></span><span></span></div>
+                <div class="public-profile-hero-topline">
+                    <span class="public-profile-active"><i></i> Toko aktif</span>
+                    <span>Bisnis lokal pilihan Nivora</span>
+                </div>
                 <div class="public-business-profile-main">
                     <span data-store-logo class="public-profile-logo"><x-public-icon name="store-alt" /></span>
                     <div class="public-profile-copy">
@@ -37,6 +41,11 @@
                 <div class="public-profile-actions">
                     <a href="#business-products" class="public-primary-button">Lihat produk <span aria-hidden="true">↓</span></a>
                     <a data-store-phone class="public-secondary-button" aria-label="Hubungi toko">Hubungi toko</a>
+                </div>
+                <div class="public-profile-stats" aria-label="Ringkasan toko">
+                    <div><strong data-store-product-count>0</strong><span>Produk aktif</span></div>
+                    <div><strong data-store-location-count>0</strong><span>Lokasi toko</span></div>
+                    <div><strong data-store-promo-count>0</strong><span>Promo aktif</span></div>
                 </div>
             </header>
 
@@ -53,7 +62,19 @@
 
             <section id="business-products" class="public-detail-section" aria-labelledby="business-products-title">
                 <div class="public-detail-section-heading"><div><p class="ni-section-label">KATALOG TOKO</p><h2 id="business-products-title">Produk pilihan</h2><p>Kenali produk dan ketersediaan yang dicatat oleh toko.</p></div></div>
-                <div data-store-products class="public-store-product-grid"></div>
+                <div class="public-store-catalog-toolbar">
+                    <label class="public-store-search">
+                        <x-public-icon name="search" />
+                        <span class="sr-only">Cari produk di toko ini</span>
+                        <input type="search" data-store-product-search placeholder="Cari nama produk..." />
+                    </label>
+                    <label class="public-store-category-filter">
+                        <span class="sr-only">Filter kategori produk</span>
+                        <select data-store-product-category aria-label="Filter kategori produk"><option value="">Semua kategori</option></select>
+                    </label>
+                    <span data-store-product-results class="public-store-product-results"></span>
+                </div>
+                <div data-store-products class="public-store-product-grid public-product-grid grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4"></div>
             </section>
         </div>
 

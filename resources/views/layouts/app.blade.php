@@ -27,10 +27,10 @@
     <body class="ni-page text-[#1f2544] antialiased" data-public-layout>
         <div class="min-h-screen">
             <div data-member-public-sidebar class="hidden">
-                @include('components.dashboard-sidebar', ['role' => 'member'])
+                @include('components.dashboard-sidebar', ['role' => 'member', 'public' => true])
             </div>
             <div data-member-public-sidebar class="hidden">
-                @include('components.dashboard-sidebar', ['role' => 'owner'])
+                @include('components.dashboard-sidebar', ['role' => 'owner', 'public' => true])
             </div>
 
             <div data-public-content class="min-h-screen">

@@ -119,10 +119,22 @@ function bootAuthenticatedNavigation() {
     const isMember = roles.includes('member');
     const isOwner = roles.includes('owner');
     const hasMemberAndOwnerAccess = isMember && roles.includes('owner');
-    const isMemberPublicHome = Boolean(document.querySelector('[data-member-public-home]'));
+    const isPublicStorefront = document.body.hasAttribute('data-public-layout');
+    let savedPublicSidebarRole = null;
+    let publicSidebarIsOpen = false;
+    try {
+        savedPublicSidebarRole = window.localStorage.getItem('nivora.public-sidebar-role');
+        publicSidebarIsOpen = window.localStorage.getItem('nivora.public-sidebar-open') === 'true';
+    } catch {
+        savedPublicSidebarRole = null;
+        publicSidebarIsOpen = false;
+    }
 
-    document.querySelectorAll('[data-role-owner-sidebar-access], [data-role-member-sidebar-access]').forEach((link) => {
-        link.style.display = hasMemberAndOwnerAccess ? 'flex' : 'none';
+    document.querySelectorAll('[data-dashboard-sidebar-role="member"]').forEach((menuItem) => {
+        menuItem.classList.toggle('hidden', !isMember);
+    });
+    document.querySelectorAll('[data-dashboard-sidebar-role="owner"]').forEach((menuItem) => {
+        menuItem.classList.toggle('hidden', !isOwner);
     });
 
     document.querySelectorAll('[data-auth-guest]').forEach((element) => {
@@ -135,13 +147,6 @@ function bootAuthenticatedNavigation() {
         element.classList.toggle('hidden', !isSuperAdmin);
         element.classList.toggle('flex', isSuperAdmin && element.classList.contains('items-center'));
     });
-    document.querySelectorAll('[data-member-index-profile]').forEach((element) => {
-        element.classList.toggle('hidden', !isMember || !isMemberPublicHome);
-    });
-    document.querySelectorAll('[data-authenticated-nav] [data-auth-logout]').forEach((element) => {
-        element.style.display = isMember && isMemberPublicHome ? 'none' : '';
-    });
-
     if (!session) {
         return;
     }
@@ -151,18 +156,22 @@ function bootAuthenticatedNavigation() {
     });
     document.querySelectorAll('[data-session-dashboard]').forEach((link) => {
         link.href = dashboardPathForUser(session.user);
-        link.textContent = isMember ? 'Dashboard Member' : 'Dashboard';
-        link.style.display = isMember && isMemberPublicHome ? 'none' : '';
+        const destinationLabel = isSuperAdmin ? 'Dashboard Super Admin' : isOwner ? 'Dashboard Owner' : roles.includes('cashier') ? 'Dashboard Kasir' : 'Dashboard Member';
+        link.setAttribute('aria-label', destinationLabel);
+        link.title = destinationLabel;
     });
 
     document.querySelector('[data-home-guest-callout]')?.classList.add('hidden');
     document.querySelector('[data-home-authenticated-callout]')?.classList.remove('hidden');
 
     const publicSidebars = document.querySelectorAll('[data-member-public-sidebar]');
-    const sidebar = publicSidebars[isOwner ? 1 : 0];
+    const selectedSidebarRole = hasMemberAndOwnerAccess && isPublicStorefront
+        ? 'member'
+        : isOwner ? 'owner' : 'member';
+    const sidebar = publicSidebars[selectedSidebarRole === 'owner' ? 1 : 0];
     const content = document.querySelector('[data-public-content]');
 
-    if ((isMember || isOwner) && sidebar && content && isMemberPublicHome) {
+    if ((isMember || isOwner) && sidebar && content && isPublicStorefront) {
         sidebar.classList.remove('hidden');
         document.documentElement.classList.add('member-public-sidebar-active');
         content.classList.add('lg:pl-72');
@@ -173,11 +182,11 @@ function bootAuthenticatedNavigation() {
         sidebarTrigger?.setAttribute('title', 'Tutup sidebar');
         document.querySelector('[data-mobile-nav-toggle]')?.classList.add('hidden');
 
-        if (isMemberPublicHome) {
+        if (isPublicStorefront) {
             sidebar.classList.add('member-public-sidebar-enabled');
             const brandSlot = sidebar.querySelector('[data-member-brand-slot]');
             const sidebarDrawer = sidebar.querySelector('[data-sidebar-drawer]');
-            const sidebarIsOpenByDefault = false;
+            const sidebarIsOpenByDefault = publicSidebarIsOpen;
 
             document.documentElement.classList.toggle('member-public-sidebar-open', sidebarIsOpenByDefault);
             document.documentElement.classList.toggle('member-public-sidebar-closed', !sidebarIsOpenByDefault);

@@ -71,8 +71,27 @@
                     <label class="space-y-2 text-sm font-semibold sm:col-span-2">
                         <span>Link lokasi Google Maps</span>
                         <input name="maps_url" type="url" inputmode="url" maxlength="2048" placeholder="https://maps.app.goo.gl/..." class="min-h-11 w-full rounded-xl border border-[#e7ebff] bg-[#f7f9ff] px-3.5 text-sm font-normal outline-none transition focus:border-[#687EFF] focus:ring-4 focus:ring-[#687EFF]/10" />
-                        <span class="block text-xs font-normal leading-5 text-[#7b8299]">Buka Google Maps, pilih Bagikan, lalu tempel tautannya di sini.</span>
+                        <span class="block text-xs font-normal leading-5 text-[#7b8299]">Tautan akan terisi otomatis saat Anda memilih titik lokasi di peta.</span>
                     </label>
+
+                    <div class="space-y-3 sm:col-span-2" data-business-location-picker>
+                        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                            <div>
+                                <label class="text-sm font-semibold">Titik lokasi toko</label>
+                                <p class="mt-1 text-xs leading-5 text-[#7b8299]">Klik peta untuk menandai lokasi tepat toko Anda. Peta tetap gratis dan tidak memerlukan API key.</p>
+                            </div>
+                            <button type="button" data-business-location-current class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#dfe6ff] bg-white px-3.5 text-xs font-semibold text-[#536dfe] shadow-sm transition hover:border-[#b8c4ff] hover:bg-[#f7f8ff]">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.2" stroke="currentColor" stroke-width="1.7"/></svg>
+                                Gunakan lokasi perangkat
+                            </button>
+                        </div>
+
+                        <div data-business-location-map class="hidden h-[320px] w-full overflow-hidden rounded-2xl border border-[#dfe6ff] bg-[#edf3ff] shadow-inner sm:h-[380px]" aria-label="Peta untuk memilih titik lokasi toko"></div>
+                        <p data-business-location-message class="rounded-xl border border-[#dfe6ff] bg-[#f7f9ff] px-3.5 py-3 text-xs leading-5 text-[#68738f]" role="status" aria-live="polite">Menyiapkan peta lokasi…</p>
+                        <p data-business-location-coordinates class="text-xs font-medium text-[#5e647f]">Titik lokasi belum dipilih.</p>
+                        <input type="hidden" name="latitude" />
+                        <input type="hidden" name="longitude" />
+                    </div>
                 </div>
 
                 <div class="flex flex-col gap-3 border-t border-[#e7ebff] bg-[#fcfcff] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">

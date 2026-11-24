@@ -152,7 +152,7 @@ function initializePos(root) {
         const categoryId = elements.category.value;
         const products = state.products.filter((product) => {
             return product.is_active
-                && (!categoryId || String(product.category_id) === categoryId)
+                && (!categoryId || (product.category_ids || [product.category_id]).some((id) => String(id) === categoryId))
                 && `${product.name} ${product.sku}`.toLocaleLowerCase('id-ID').includes(query);
         });
 
@@ -167,7 +167,7 @@ function initializePos(root) {
                 ? `<img data-pos-product-image src="${escapeHtml(product.image_url)}" alt="" class="h-12 w-12 shrink-0 rounded-xl border border-[#e7ebff] bg-[#eef1ff] object-cover">`
                 : '<span class="pos-product-placeholder flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#e7ebff] bg-[#eef1ff] text-[#536dfe]"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v9m8-4.5-8 4.5-8-4.5"/></svg></span>';
             return `<button type="button" data-pos-add-product="${product.id}" ${disabled ? 'disabled' : ''} class="pos-product-card group rounded-2xl border border-[#e7ebff] bg-white p-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:border-[#b8c5ff] hover:shadow-[0_12px_26px_rgba(49,67,130,0.08)] disabled:cursor-not-allowed disabled:opacity-55">
-                <span class="flex items-start gap-3">${photo}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-[#20284a]">${escapeHtml(product.name)}</span><span class="mt-1 block truncate text-xs text-[#7b8299]">${escapeHtml(product.category?.name || 'Tanpa kategori')}</span></span><span class="shrink-0 rounded-full bg-[#eef3ff] px-2 py-1 text-[10px] font-semibold text-[#5265d8]">${escapeHtml(product.sku)}</span></span>
+                <span class="flex items-start gap-3">${photo}<span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold text-[#20284a]">${escapeHtml(product.name)}</span><span class="mt-1 block truncate text-xs text-[#7b8299]">${escapeHtml(product.categories?.map((category) => category.name).join(', ') || product.category?.name || 'Tanpa kategori')}</span></span><span class="shrink-0 rounded-full bg-[#eef3ff] px-2 py-1 text-[10px] font-semibold text-[#5265d8]">${escapeHtml(product.sku)}</span></span>
                 <span class="mt-4 flex items-end justify-between gap-2 border-t border-[#f0f2fa] pt-3"><span><span class="block text-[10px] font-semibold uppercase tracking-wide text-[#8a91a9]">Harga jual</span><span class="mt-0.5 block font-semibold text-[#20284a]">${formatRupiah(product.selling_price)}</span></span><span class="rounded-lg ${stock ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} px-2 py-1 text-[11px] font-semibold">Stok ${stock}</span></span>
             </button>`;
         }).join('');

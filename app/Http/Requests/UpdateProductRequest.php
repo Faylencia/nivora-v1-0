@@ -14,7 +14,9 @@ class UpdateProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_id' => ['sometimes', 'required', 'integer', 'exists:categories,id'],
+            'category_id' => ['sometimes', 'nullable', 'required_without:category_ids', 'integer', 'exists:categories,id'],
+            'category_ids' => ['sometimes', 'array', 'min:1'],
+            'category_ids.*' => ['required', 'integer', 'distinct', 'exists:categories,id'],
             'sku' => ['sometimes', 'required', 'string', 'max:80'],
             'barcode' => ['sometimes', 'nullable', 'string', 'max:100'],
             'name' => ['sometimes', 'required', 'string', 'max:150'],

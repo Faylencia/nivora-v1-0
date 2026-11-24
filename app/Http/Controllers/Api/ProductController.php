@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\StockMovement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ class ProductController extends ApiController
     {
         $business = $this->business($request);
         $perPage = min(100, max(1, $request->integer('limit', 20)));
-        $query = $business->products()->with('category');
+        $query = $business->products()->with(['category', 'categories']);
 
         if ($request->filled('search')) {
             $search = (string) $request->string('search');
@@ -34,7 +35,8 @@ class ProductController extends ApiController
         }
 
         if ($request->filled('category_id')) {
-            $query->where('category_id', $request->integer('category_id'));
+            $categoryId = $request->integer('category_id');
+            $query->whereHas('categories', fn (Builder $categoryQuery) => $categoryQuery->whereKey($categoryId));
         }
 
         $products = $query->latest('id')->paginate($perPage);
@@ -54,12 +56,13 @@ class ProductController extends ApiController
         $business = $this->business($request);
         $data = $request->validated();
 
-        $category = Category::query()->whereKey($data['category_id'])
-            ->whereNull('business_id')
-            ->first();
-        if (! $category) {
+        $categoryIds = array_map('intval', $data['category_ids'] ?? [$data['category_id']]);
+        $validCategoryCount = Category::query()->whereIn('id', $categoryIds)->whereNull('business_id')->count();
+        if ($validCategoryCount !== count(array_unique($categoryIds))) {
             return response()->json(['success' => false, 'message' => 'Pilih kategori platform yang telah dibuat oleh Super Admin.'], 422);
         }
+        $data['category_id'] = $categoryIds[0];
+        unset($data['category_ids']);
 
         if ($business->products()->where('sku', $data['sku'])->exists()) {
             return response()->json(['success' => false, 'message' => 'SKU already exists for this business.'], 409);
@@ -104,8 +107,9 @@ class ProductController extends ApiController
         $data['unit'] = $data['unit'] ?: 'pcs';
 
         try {
-            $product = DB::transaction(function () use ($business, $data, $hasActiveBusinessLocation, $initialStock, $minimumStock, $request): Product {
+            $product = DB::transaction(function () use ($business, $data, $categoryIds, $hasActiveBusinessLocation, $initialStock, $minimumStock, $request): Product {
                 $product = $business->products()->create($data);
+                $product->categories()->sync($categoryIds);
 
                 if ($hasActiveBusinessLocation) {
                     $inventory = Inventory::create([
@@ -138,7 +142,7 @@ class ProductController extends ApiController
             throw $exception;
         }
 
-        return $this->success(new ProductResource($product->load('category')), 'Product created successfully', 201);
+        return $this->success(new ProductResource($product->load(['category', 'categories'])), 'Product created successfully', 201);
     }
 
     public function show(Request $request, Product $product): JsonResponse
@@ -146,7 +150,10 @@ class ProductController extends ApiController
         $business = $this->business($request);
         abort_unless($product->business_id === $business->id, 404);
 
-        return $this->success(new ProductResource($product->load(['category', 'inventories.outlet'])), 'Product retrieved successfully');
+        $product->load(['category', 'categories', 'inventories.outlet'])
+            ->loadSum(['saleItems as completed_sold_quantity' => fn (Builder $query) => $query->whereHas('sale', fn (Builder $saleQuery) => $saleQuery->where('status', 'completed'))], 'quantity');
+
+        return $this->success(new ProductResource($product), 'Product retrieved successfully');
     }
 
     public function update(UpdateProductRequest $request, Product $product): JsonResponse
@@ -159,13 +166,16 @@ class ProductController extends ApiController
             $data['unit'] = 'pcs';
         }
 
-        if (isset($data['category_id'])) {
-            $categoryExists = Category::query()->whereKey($data['category_id'])
-                ->whereNull('business_id')
-                ->exists();
-            if (! $categoryExists) {
+        $categoryIds = null;
+        if (isset($data['category_ids']) || isset($data['category_id'])) {
+            $categoryIds = array_map('intval', $data['category_ids'] ?? [$data['category_id']]);
+            $validCategoryCount = Category::query()->whereIn('id', $categoryIds)->whereNull('business_id')->count();
+            if ($validCategoryCount !== count(array_unique($categoryIds))) {
                 return response()->json(['success' => false, 'message' => 'Pilih kategori platform yang telah dibuat oleh Super Admin.'], 422);
             }
+
+            $data['category_id'] = $categoryIds[0];
+            unset($data['category_ids']);
         }
 
         if (isset($data['sku']) && $business->products()->where('sku', $data['sku'])->whereKeyNot($product->id)->exists()) {
@@ -218,6 +228,9 @@ class ProductController extends ApiController
         unset($data['remove_photo']);
         try {
             $product->update($data);
+            if ($categoryIds !== null) {
+                $product->categories()->sync($categoryIds);
+            }
         } catch (Throwable $exception) {
             if ($newImagePath || $newImagePaths !== []) {
                 Storage::disk($newImageDisk)->delete(array_filter([$newImagePath, ...$newImagePaths]));
@@ -234,7 +247,7 @@ class ProductController extends ApiController
             Storage::disk($oldImageDisk)->delete($oldImages);
         }
 
-        return $this->success(new ProductResource($product->fresh()->load('category')), 'Product updated successfully');
+        return $this->success(new ProductResource($product->fresh()->load(['category', 'categories'])), 'Product updated successfully');
     }
 
     public function destroy(Request $request, Product $product): JsonResponse
