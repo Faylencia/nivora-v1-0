@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="space-y-6" data-store-advisor>
-        <x-page-header eyebrow="OWNER / AI" title="AI Store Advisor" description="Masukkan ukuran toko, jenis toko, dan posisi pintu masuk. Gemini akan membuat denah 2D dan rekomendasi penataan toko.">
+        <x-page-header eyebrow="OWNER / AI" title="AI Store Advisor" description="Masukkan ukuran toko, jenis toko, dan posisi pintu masuk. Gemini akan membuat denah 2D, rekomendasi penataan, serta saran pemasaran dan promosi agar toko laris.">
             <a href="{{ route('owner.ai.index') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#dfe7ff] bg-white px-4 text-sm font-semibold text-[#1f2544] transition hover:bg-[#f7f9ff]">Kembali ke AI insights</a>
         </x-page-header>
 
@@ -130,11 +130,17 @@
             {{-- TAB 1: Rekomendasi --}}
             <div data-advisor-panel="recommendations" role="tabpanel" class="ni-panel p-5 sm:p-6">
                 <h3 class="text-base font-semibold">Saran dan Rekomendasi Penataan</h3>
-                <p class="mt-1 text-xs text-[#7b8299]">Rekomendasi dibuat berdasarkan ukuran, jenis toko, posisi pintu, dan preferensi yang Anda masukkan.</p>
+                <p class="mt-1 text-xs text-[#7b8299]">Rekomendasi penataan dan saran pemasaran dibuat berdasarkan ukuran, jenis toko, posisi pintu, dan preferensi yang Anda masukkan.</p>
 
-                <div data-advisor-assumptions class="mt-4 hidden rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                    <p class="font-semibold">Asumsi yang digunakan</p>
-                    <ul data-advisor-assumptions-list class="mt-2 list-disc space-y-1 pl-5 text-xs leading-5"></ul>
+                <div data-advisor-sales-suggestions class="mt-4 hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-100 text-lg text-emerald-700"><i class="bx bx-trending-up"></i></span>
+                        <div>
+                            <p class="font-semibold">Saran agar toko laris</p>
+                            <p class="mt-1 text-xs leading-5 text-emerald-800">Rencana pemasaran dan ide promosi praktis agar penjualan terus ramai dan pelanggan kembali berbelanja.</p>
+                        </div>
+                    </div>
+                    <ul data-advisor-sales-suggestions-list class="mt-3 space-y-2 text-xs leading-5"></ul>
                 </div>
 
                 <div class="mt-5 grid gap-5 lg:grid-cols-5">

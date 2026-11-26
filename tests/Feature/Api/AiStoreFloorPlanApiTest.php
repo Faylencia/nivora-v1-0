@@ -62,7 +62,7 @@ class AiStoreFloorPlanApiTest extends TestCase
 
         $this->assertNotEmpty($response->json('data.plan'));
         $this->assertNotEmpty($response->json('data.analysis_result.recommendations'));
-        $this->assertNotEmpty($response->json('data.analysis_result.assumptions'));
+        $this->assertNotEmpty($response->json('data.analysis_result.sales_suggestions'));
         $this->assertNull($response->json('data.generated_image_url'));
         $this->assertSame([], $response->json('data.original_photos'));
 
@@ -283,7 +283,7 @@ class AiStoreFloorPlanApiTest extends TestCase
             'room_width_m' => 6,
             'status' => 'saved',
             'input_summary' => $this->validInput(['door_position' => 'depan']),
-            'analysis_result' => ['status' => 'ok', 'assumptions' => []],
+            'analysis_result' => ['status' => 'ok', 'sales_suggestions' => []],
             'plan' => [[
                 'id' => 'obj-bad',
                 'name' => 'Rak Luar',
@@ -397,9 +397,9 @@ class AiStoreFloorPlanApiTest extends TestCase
     private function geminiPlanPayload(array $overrides = []): array
     {
         return array_merge([
-            'assumptions' => [
-                'Ukuran rak menggunakan asumsi standar minimarket.',
-                'Lorong utama dibuat minimal 1 meter untuk kenyamanan pelanggan.',
+            'sales_suggestions' => [
+                ['title' => 'Bundling produk cepat laku', 'explanation' => 'Gabungkan produk yang sering dibeli bersamaan menjadi paket hemat.'],
+                ['title' => 'Promo pelanggan setia', 'explanation' => 'Beri poin atau stempel belanja yang bisa ditukar hadiah.'],
             ],
             'areas' => [
                 ['name' => 'Area Display Depan', 'x' => 1, 'y' => 4, 'width' => 4, 'height' => 1.5, 'notes' => 'Produk promosi dan kebutuhan cepat.'],
