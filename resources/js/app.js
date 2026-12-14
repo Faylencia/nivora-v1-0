@@ -21,7 +21,94 @@ function initializeProgressiveImageLoading() {
         }
     });
 
+    const deferredImageQueue = [];
+    const activeDeferredImages = new Set();
+    const maxConcurrentDeferredImages = 2;
+    let loadNextDeferredImages = () => {};
+
+    const finishDeferredImage = (image, source, state) => {
+        if (!activeDeferredImages.has(image) || image.dataset.nivoraImageSource !== source) {
+            return;
+        }
+
+        image.classList.remove('nivora-image-loading');
+        image.classList.toggle('nivora-image-loaded', state === 'loaded');
+        image.classList.toggle('nivora-image-failed', state === 'failed');
+        image.closest('.public-product-card')?.classList.remove('is-media-loading');
+        activeDeferredImages.delete(image);
+        window.setTimeout(loadNextDeferredImages, 120);
+    };
+
+    const startDeferredImage = (image) => {
+        const source = image.dataset.progressiveSrc;
+        if (!source || image.dataset.nivoraProgressiveStarted === 'true') {
+            return;
+        }
+
+        image.dataset.nivoraProgressiveStarted = 'true';
+        image.dataset.nivoraImageSource = source;
+        image.loading = 'eager';
+        image.fetchPriority = 'low';
+        image.decoding = 'async';
+        image.classList.add('nivora-image-loading');
+        activeDeferredImages.add(image);
+
+        image.addEventListener('load', () => {
+            const decoded = typeof image.decode === 'function' ? image.decode() : Promise.resolve();
+            Promise.resolve(decoded).catch(() => {}).finally(() => finishDeferredImage(image, source, 'loaded'));
+        }, { once: true });
+        image.addEventListener('error', () => finishDeferredImage(image, source, 'failed'), { once: true });
+        image.src = source;
+
+        if (image.complete) {
+            finishDeferredImage(image, source, image.naturalWidth > 0 ? 'loaded' : 'failed');
+        }
+    };
+
+    loadNextDeferredImages = () => {
+        while (activeDeferredImages.size < maxConcurrentDeferredImages && deferredImageQueue.length > 0) {
+            startDeferredImage(deferredImageQueue.shift());
+        }
+    };
+
+    const deferredImageObserver = 'IntersectionObserver' in window
+        ? new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) {
+                    return;
+                }
+
+                deferredImageObserver.unobserve(entry.target);
+                deferredImageQueue.push(entry.target);
+            });
+            loadNextDeferredImages();
+        }, { rootMargin: '420px 0px', threshold: 0.01 })
+        : null;
+
+    const queueDeferredImage = (image) => {
+        if (image.dataset.nivoraProgressiveQueued === 'true') {
+            return;
+        }
+
+        image.dataset.nivoraProgressiveQueued = 'true';
+        image.closest('.public-product-card')?.classList.add('is-media-loading');
+        image.classList.add('nivora-image-loading');
+
+        if (deferredImageObserver) {
+            deferredImageObserver.observe(image);
+            return;
+        }
+
+        deferredImageQueue.push(image);
+        loadNextDeferredImages();
+    };
+
     const prepareImage = (image) => {
+        if (image.dataset.progressiveSrc) {
+            queueDeferredImage(image);
+            return;
+        }
+
         const source = image.currentSrc || image.getAttribute('src') || image.getAttribute('srcset');
         if (!source || image.dataset.nivoraImageSource === source) {
             return;
@@ -146,8 +233,7 @@ function initializeThemePreference() {
 
 function initializePublicAnimations() {
     if (!document.body.hasAttribute('data-public-layout')
-        || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        || window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
     }
 

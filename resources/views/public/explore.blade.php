@@ -4,7 +4,7 @@
 
 @section('content')
     <section class="public-directory" aria-labelledby="explore-title">
-        <header class="public-directory-hero" data-public-animate>
+        <header class="public-directory-hero">
             <div class="public-directory-copy">
                 <p class="ni-section-label">EXPLORE NIVORA</p>
                 <h1 id="explore-title">Temukan UMKM favoritmu.</h1>
@@ -31,7 +31,7 @@
         </header>
 
         <section class="public-nearby-panel" data-nearby-explorer data-user-latitude="{{ $userLatitude ?? '' }}" data-user-longitude="{{ $userLongitude ?? '' }}" data-radius-meters="{{ $radiusMeters }}" aria-labelledby="nearby-title">
-            <div class="public-nearby-heading">
+            <div class="public-nearby-heading" data-public-animate>
                 <div class="public-nearby-copy">
                     <p class="ni-section-label">SEKITAR LOKASI ANDA</p>
                     <h2 id="nearby-title">Temukan toko di dekatmu.</h2>
@@ -88,7 +88,7 @@
         </section>
 
         <div class="public-directory-results">
-            <div class="public-directory-results-heading">
+            <div class="public-directory-results-heading" data-public-animate>
                 <div>
                     <p class="ni-section-label">BISNIS LOKAL</p>
                     <h2>{{ request()->filled('search') ? 'Hasil pencarian' : 'Jelajahi toko' }}</h2>

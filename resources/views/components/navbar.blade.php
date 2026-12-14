@@ -102,7 +102,8 @@
                 </div>
 
                 <button type="button" data-sidebar-toggle data-member-sidebar-trigger aria-expanded="false" class="public-mobile-menu-button hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#e7ebff] bg-white text-[#1f2544] {{ $dashboard ? 'dashboard-sidebar-trigger' : '' }}" aria-label="Buka sidebar" title="Buka sidebar">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                    <svg data-desktop-sidebar-icon xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16" /></svg>
+                    <svg data-mobile-sidebar-icon xmlns="http://www.w3.org/2000/svg" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M9 4v16m4-11h4m-4 4h3"/></svg>
                 </button>
                 <button type="button" data-mobile-nav-toggle aria-controls="public-mobile-menu" aria-expanded="false" class="public-mobile-menu-button inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#e7ebff] bg-white text-[#1f2544] {{ $dashboard ? 'dashboard-mobile-nav-toggle' : '' }}" aria-label="Buka menu">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -117,11 +118,16 @@
                 @foreach ($publicNav as $item)
                     <a href="{{ $item['href'] }}" aria-current="{{ ($item['active'] ?? false) ? 'page' : 'false' }}" class="public-site-mobile-link block rounded-xl px-3 py-3 text-sm font-medium text-[#5e647f] transition hover:bg-white hover:text-[#1f2544]">{{ $item['label'] }}</a>
                 @endforeach
-                <div data-auth-super-admin-profile class="mt-3 hidden pt-2">
-                    <a href="{{ route('super-admin.dashboard') }}" class="public-login-link public-auth-icon-link" aria-label="Dashboard Super Admin" title="Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg></a>
-                </div>
-                <div data-authenticated-nav class="mt-3 hidden items-center gap-3 pt-2">
-                    <a data-session-dashboard href="{{ route('member.dashboard') }}" class="public-login-link public-auth-icon-link" aria-label="Dashboard" title="Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg></a>
+                <div class="mt-3 space-y-1 border-t border-[#e7ebff] pt-3">
+                    <div data-auth-guest class="flex">
+                        <a href="{{ route('login') }}" class="public-mobile-profile-link"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg><span>Profil / Masuk</span></a>
+                    </div>
+                    <div data-auth-super-admin-profile class="hidden">
+                        <a href="{{ route('super-admin.dashboard') }}" class="public-mobile-profile-link"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg><span>Dashboard Super Admin</span></a>
+                    </div>
+                    <div data-authenticated-nav class="hidden flex-col">
+                        <a data-session-dashboard href="{{ route('member.dashboard') }}" class="public-mobile-profile-link"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg><span>Dashboard</span></a>
+                    </div>
                 </div>
             </div>
         </div>

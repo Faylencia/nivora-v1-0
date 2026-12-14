@@ -6,7 +6,7 @@
     <div class="public-home" data-public-home>
         <section data-member-public-home class="px-4 pb-10 pt-6 sm:px-6 sm:pb-14 sm:pt-8 lg:px-8 lg:pb-16">
             <div class="public-home-hero mx-auto grid max-w-7xl items-center gap-5 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.05fr_.95fr] lg:gap-10 lg:px-12 lg:py-8">
-                <div class="public-home-hero-copy" data-public-animate>
+                <div class="public-home-hero-copy">
                     <h1 class="public-home-hero-title mt-0 max-w-2xl text-4xl font-semibold leading-[1.08] tracking-[-0.055em] sm:text-5xl lg:text-[3.1rem]"><span>Temukan bisnis lokal.</span><span>Kenali produk unggulannya.</span></h1>
                     <p class="mt-4 max-w-xl text-sm leading-7 sm:text-base">Jelajahi toko pilihan, kenali cerita di balik produknya, dan dukung pertumbuhan bisnis Indonesia.</p>
 
@@ -65,7 +65,7 @@
                 <section id="category-{{ $category->id }}" class="public-category-section mx-auto max-w-7xl scroll-mt-28 px-4 pb-10 sm:px-6 lg:px-8 lg:pb-14" data-public-animate>
                     <div class="public-category-backdrop-icon" aria-hidden="true"><x-public-category-icon :name="$category->name" :icon="$category->icon" :icon-url="$category->icon_url" /></div>
                     <div class="public-category-heading"><div class="public-category-heading-main"><x-public-category-icon :name="$category->name" :icon="$category->icon" :icon-url="$category->icon_url" /><div><h2>{{ $category->name }}</h2><p>{{ $category->active_products_count }} produk pilihan tersedia</p></div></div></div>
-                    <div class="public-product-grid public-category-product-carousel {{ $category->products->count() > 4 ? 'is-scrollable' : '' }} grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" role="region" aria-label="Produk kategori {{ $category->name }}" tabindex="{{ $category->products->count() > 4 ? '0' : '-1' }}" data-product-carousel>
+                    <div class="public-product-grid public-category-product-carousel {{ $category->products->count() > 4 ? 'is-scrollable' : '' }} {{ $category->products->count() > 1 ? 'is-horizontal-mobile' : '' }} grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4" role="region" aria-label="Produk kategori {{ $category->name }}" tabindex="{{ $category->products->count() > 1 ? '0' : '-1' }}" data-product-carousel>
                         @foreach ($category->products as $product)
                             <x-public-product-card :product="$product" />
                         @endforeach

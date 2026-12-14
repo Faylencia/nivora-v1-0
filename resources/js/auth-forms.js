@@ -148,8 +148,14 @@ function bootAuthenticatedNavigation() {
         element.classList.toggle('flex', isSuperAdmin && element.classList.contains('items-center'));
     });
     if (!session) {
+        if (isPublicStorefront) {
+            document.documentElement.classList.add('member-public-sidebar-guest');
+        }
+
         return;
     }
+
+    document.documentElement.classList.remove('member-public-sidebar-guest');
 
     document.querySelectorAll('[data-session-user]').forEach((element) => {
         element.textContent = session.user?.name || 'Akun aktif';
@@ -180,7 +186,6 @@ function bootAuthenticatedNavigation() {
         sidebarTrigger?.setAttribute('aria-expanded', 'true');
         sidebarTrigger?.setAttribute('aria-label', 'Tutup sidebar');
         sidebarTrigger?.setAttribute('title', 'Tutup sidebar');
-        document.querySelector('[data-mobile-nav-toggle]')?.classList.add('hidden');
 
         if (isPublicStorefront) {
             sidebar.classList.add('member-public-sidebar-enabled');
