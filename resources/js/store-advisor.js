@@ -140,8 +140,8 @@ function initializeStoreAdvisor(root) {
         retry: q('[data-advisor-retry]'),
         tabs: qa('[data-advisor-tab]'),
         panels: qa('[data-advisor-panel]'),
-        assumptions: q('[data-advisor-assumptions]'),
-        assumptionsList: q('[data-advisor-assumptions-list]'),
+        salesSuggestions: q('[data-advisor-sales-suggestions]'),
+        salesSuggestionsList: q('[data-advisor-sales-suggestions-list]'),
         recommendations: q('[data-advisor-recommendations]'),
         summary: q('[data-advisor-summary]'),
         pathsAreas: q('[data-advisor-paths-areas]'),
@@ -688,15 +688,24 @@ function initializeStoreAdvisor(root) {
         }).join('');
     };
 
-    const renderAssumptions = (analysis) => {
-        const assumptions = Array.isArray(analysis?.assumptions) ? analysis.assumptions : [];
+    const renderSalesSuggestions = (analysis) => {
+        const suggestions = Array.isArray(analysis?.sales_suggestions) ? analysis.sales_suggestions : [];
 
-        if (!elements.assumptions || !elements.assumptionsList) {
+        if (!elements.salesSuggestions || !elements.salesSuggestionsList) {
             return;
         }
 
-        elements.assumptions.classList.toggle('hidden', assumptions.length === 0);
-        elements.assumptionsList.innerHTML = assumptions.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+        elements.salesSuggestions.classList.toggle('hidden', suggestions.length === 0);
+        elements.salesSuggestionsList.innerHTML = suggestions.map((item) => {
+            if (typeof item === 'string') {
+                return `<li class="rounded-xl bg-white/70 p-3">${escapeHtml(item)}</li>`;
+            }
+
+            const title = escapeHtml(item.title || item.judul || 'Saran pemasaran');
+            const explanation = escapeHtml(item.explanation || item.penjelasan || item.description || '');
+
+            return `<li class="rounded-xl bg-white/70 p-3"><p class="font-semibold text-emerald-900">${title}</p>${explanation ? `<p class="mt-1 text-emerald-800">${explanation}</p>` : ''}</li>`;
+        }).join('');
     };
 
     const renderSummary = (design, analysis) => {
@@ -713,7 +722,7 @@ function initializeStoreAdvisor(root) {
         const rows = [
             ['Jenis toko', storeType],
             ['Posisi pintu', door],
-            ['Jumlah rak', rackCount !== null && rackCount !== undefined && rackCount !== '' ? `${toNumber(rackCount, 0)} rak` : 'Asumsi AI'],
+            ['Jumlah rak', rackCount !== null && rackCount !== undefined && rackCount !== '' ? `${toNumber(rackCount, 0)} rak` : 'Disesuaikan AI'],
             ['Konsep', concept],
             ['Prioritas', priority],
         ];
@@ -782,7 +791,7 @@ function initializeStoreAdvisor(root) {
             elements.failedMessage.textContent = String(analysis.message ?? 'Terjadi kesalahan pada layanan AI.');
         }
 
-        renderAssumptions(analysis);
+        renderSalesSuggestions(analysis);
         renderRecommendations(analysis);
         renderSummary(design, analysis);
         renderPathsAndAreas(analysis);

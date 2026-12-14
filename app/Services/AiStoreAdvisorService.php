@@ -124,12 +124,9 @@ final class AiStoreAdvisorService
             )],
         ], temperature: 0.3, maxTokens: 8192);
 
-        $assumptions = $this->mergeAssumptions(
-            $this->stringList($decoded['assumptions'] ?? $decoded['asumsi'] ?? [], 15),
-            $doorPosition,
-            $rackCount,
-            $layoutConcept,
-            $layoutPriority,
+        $salesSuggestions = $this->normalizeSalesSuggestions(
+            $decoded['sales_suggestions'] ?? $decoded['saran_pemasaran'] ?? $decoded['promosi'] ?? [],
+            $storeTypeLabel,
         );
         $plan = $this->normalizePlan($decoded['plan'] ?? $decoded['layout'] ?? $decoded['objects'] ?? [], $length, $width, $doorPosition);
         $customerPaths = $this->normalizeCustomerPaths($decoded['customer_paths'] ?? $decoded['jalur_pelanggan'] ?? [], $plan);
@@ -152,7 +149,7 @@ final class AiStoreAdvisorService
             'layout_concept_label' => $layoutConcept !== null ? (self::LAYOUT_CONCEPTS[$layoutConcept] ?? $layoutConcept) : null,
             'layout_priority' => $layoutPriority,
             'layout_priority_label' => $layoutPriority !== null ? (self::LAYOUT_PRIORITIES[$layoutPriority] ?? $layoutPriority) : null,
-            'assumptions' => $assumptions,
+            'sales_suggestions' => $salesSuggestions,
             'customer_paths' => $customerPaths,
             'areas' => $areas,
             'recommendations' => $recommendations,
@@ -207,11 +204,11 @@ Aturan wajib:
 - Sistem koordinat denah 2D: x ke kanan, y ke bawah. Titik (0,0) adalah sudut kiri-atas ruangan.
 - Semua objek harus berada di dalam batas ruangan dan tidak saling bertumpuk tanpa alasan.
 - Posisi pintu harus sesuai input pemilik toko.
-- Untuk objek yang ukurannya/posisinya tidak diketahui pasti, gunakan asumsi wajar dan cantumkan di "assumptions".
+- Untuk objek yang ukurannya/posisinya tidak diketahui pasti, gunakan perkiraan wajar dan tandai objek dengan "estimated": true.
 
 Balas HANYA dengan JSON valid (tanpa markdown) dengan struktur:
 {
-  "assumptions": [string],
+  "sales_suggestions": [{"title": string, "explanation": string}],
   "areas": [{"name": string, "x": number, "y": number, "width": number, "height": number, "notes": string}],
   "customer_paths": [{"name": string, "description": string, "points": [{"x": number, "y": number}]}],
   "plan": [
@@ -228,7 +225,14 @@ Panduan denah:
 - Lebar lorong pelanggan sebaiknya memadai (umumnya >= 0.8 m, sesuaikan ukuran toko).
 - Gunakan penamaan objek yang jelas dalam Bahasa Indonesia.
 
-Topik rekomendasi yang harus dicakup bila relevan:
+Panduan saran agar toko laris (sales_suggestions):
+- Berikan 4-6 saran pemasaran dan promosi yang praktis, spesifik, dan bisa langsung dijalankan pemilik toko kecil.
+- Sertakan rencana pemasaran berkelanjutan, misalnya program pelanggan setia, bundling produk, promo terjadwal, pemanfaatan WhatsApp/media sosial, dan kerja sama dengan lingkungan sekitar.
+- Sertakan ide promosi yang sesuai jenis dan ukuran toko, misalnya diskon jam sepi, paket hemat, promo hari ramai, atau hadiah pembelian minimum.
+- Fokuskan saran pada cara menjaga penjualan tetap ramai dan pelanggan kembali berbelanja, bukan pada penataan rak.
+- Gunakan bahasa Indonesia yang ringkas dan mudah dipahami.
+
+Topik rekomendasi penataan yang harus dicakup bila relevan:
 1) Penempatan rak. 2) Posisi kasir. 3) Pemanfaatan ruang. 4) Jalur pelanggan. 5) Pengelompokan produk. 6) Kenyamanan pelanggan. 7) Efisiensi toko.
 PROMPT;
     }
@@ -271,33 +275,86 @@ Posisi pintu masuk: {$doorLabel}, letakkan pintu pada {$doorWall}.
 {$conceptLine}
 {$priorityLine}
 
-Keluarkan JSON sesuai struktur yang diminta: assumptions, areas (pembagian area), customer_paths (jalur pelanggan), plan (objek denah dengan koordinat meter), dan recommendations (judul, penjelasan, alasan, prioritas).
+Keluarkan JSON sesuai struktur yang diminta: sales_suggestions (rencana pemasaran dan promosi agar toko laris), areas (pembagian area), customer_paths (jalur pelanggan), plan (objek denah dengan koordinat meter), dan recommendations (judul, penjelasan, alasan, prioritas).
 PROMPT;
     }
 
     /**
-     * @return list<string>
+     * @return list<array{title: string, explanation: string}>
      */
-    private function mergeAssumptions(array $assumptions, string $doorPosition, ?int $rackCount, ?string $layoutConcept, ?string $layoutPriority): array
+    private function normalizeSalesSuggestions(mixed $value, string $storeTypeLabel): array
     {
-        $items = $assumptions;
+        $suggestions = [];
 
-        if ($rackCount === null) {
-            $items[] = 'Jumlah rak tidak diisi; AI membuat asumsi jumlah rak yang sesuai dengan ukuran dan jenis toko.';
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                if (is_string($item)) {
+                    $text = trim($item);
+
+                    if ($text !== '') {
+                        $suggestions[] = [
+                            'title' => $this->shortString($text, 80),
+                            'explanation' => $this->shortString($text, 400),
+                        ];
+                    }
+                } elseif (is_array($item)) {
+                    $title = $this->shortString($item['title'] ?? $item['judul'] ?? '', 120);
+                    $explanation = $this->shortString($item['explanation'] ?? $item['penjelasan'] ?? $item['description'] ?? '', 500);
+
+                    if ($title === '' && $explanation === '') {
+                        continue;
+                    }
+
+                    if ($title === '') {
+                        $title = $this->shortString($explanation, 80);
+                    }
+
+                    $suggestions[] = [
+                        'title' => $title,
+                        'explanation' => $explanation !== '' ? $explanation : $title,
+                    ];
+                }
+
+                if (count($suggestions) >= 8) {
+                    break;
+                }
+            }
         }
 
-        if ($layoutConcept === null) {
-            $items[] = 'Konsep penataan tidak dipilih; AI memilih pendekatan yang paling sesuai dengan ukuran dan jenis toko.';
-        }
+        return $suggestions !== [] ? $suggestions : $this->defaultSalesSuggestions($storeTypeLabel);
+    }
 
-        if ($layoutPriority === null) {
-            $items[] = 'Prioritas penataan tidak dipilih; rekomendasi dibuat seimbang antara kapasitas, kenyamanan, dan efisiensi.';
-        }
-
-        $items[] = 'Posisi pintu masuk mengikuti input pemilik toko: '.(self::DOOR_POSITIONS[$doorPosition] ?? $doorPosition).'.';
-        $items[] = 'Ukuran dan posisi rak/objek adalah asumsi wajar untuk perencanaan; sesuaikan dengan kondisi nyata toko.';
-
-        return array_values(array_unique(array_filter($items, fn (string $item): bool => $item !== '')));
+    /**
+     * @return list<array{title: string, explanation: string}>
+     */
+    private function defaultSalesSuggestions(string $storeTypeLabel): array
+    {
+        return [
+            [
+                'title' => 'Bundling produk cepat laku',
+                'explanation' => "Gabungkan produk {$storeTypeLabel} yang sering dibeli bersamaan menjadi paket hemat agar nilai belanja pelanggan meningkat.",
+            ],
+            [
+                'title' => 'Promo terjadwal di jam sepi',
+                'explanation' => 'Berikan diskon kecil atau bonus pada jam dan hari yang biasanya sepi untuk menjaga arus pembeli tetap stabil.',
+            ],
+            [
+                'title' => 'Program pelanggan setia',
+                'explanation' => 'Buat kartu stempel atau poin belanja yang bisa ditukar hadiah supaya pelanggan kembali berbelanja secara rutin.',
+            ],
+            [
+                'title' => 'Manfaatkan WhatsApp dan media sosial',
+                'explanation' => 'Umumkan promo terbaru, paket hemat, dan produk baru lewat status WhatsApp atau media sosial toko secara rutin.',
+            ],
+            [
+                'title' => 'Tata produk unggulan di area depan',
+                'explanation' => 'Letakkan produk paling laris dan promo terbaik dekat pintu masuk agar mudah terlihat dan memicu pembelian spontan.',
+            ],
+            [
+                'title' => 'Promo hari ramai dan hari besar',
+                'explanation' => 'Siapkan penawaran khusus saat akhir pekan, awal bulan, atau hari besar untuk meningkatkan jumlah transaksi.',
+            ],
+        ];
     }
 
     /**
@@ -599,32 +656,6 @@ PROMPT;
     private function shortString(mixed $value, int $max = 500): string
     {
         return mb_substr(trim((string) $value), 0, $max);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function stringList(mixed $value, int $max = 20): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $items = [];
-
-        foreach ($value as $item) {
-            $text = trim((string) $item);
-
-            if ($text !== '') {
-                $items[] = mb_substr($text, 0, 300);
-            }
-
-            if (count($items) >= $max) {
-                break;
-            }
-        }
-
-        return $items;
     }
 
     private function clampNumber(mixed $value, float $min, float $max, float $default): float

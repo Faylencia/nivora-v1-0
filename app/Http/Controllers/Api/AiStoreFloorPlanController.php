@@ -247,10 +247,6 @@ class AiStoreFloorPlanController extends ApiController
         );
 
         $analysis['layout_source'] = 'normalized_from_existing_plan';
-        $analysis['assumptions'] = array_values(array_unique(array_merge(
-            is_array($analysis['assumptions'] ?? null) ? $analysis['assumptions'] : [],
-            ['Denah dirapikan otomatis tanpa biaya API tambahan: objek disesuaikan agar tetap berada di dalam ruangan.'],
-        )));
 
         $floorPlan->update([
             'analysis_result' => $analysis,
