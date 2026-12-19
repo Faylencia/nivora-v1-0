@@ -116,7 +116,7 @@
             @else
                 <div class="public-business-grid">
                     @foreach ($businesses as $business)
-                        @php($businessLogo = $business->logo ? (\Illuminate\Support\Str::startsWith($business->logo, ['http://', 'https://', '/']) ? $business->logo : '/storage/'.ltrim($business->logo, '/')) : null)
+                        @php($businessLogo = $business->logoUrl())
                         <article class="public-business-card" data-public-animate data-explore-business-id="{{ $business->id }}">
                             <div class="public-business-cover">
                                 <span class="public-cover-orbit public-cover-orbit-one" aria-hidden="true"></span>

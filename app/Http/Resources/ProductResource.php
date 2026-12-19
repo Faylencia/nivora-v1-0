@@ -4,8 +4,6 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class ProductResource extends JsonResource
 {
@@ -28,8 +26,8 @@ class ProductResource extends JsonResource
             'unit' => $this->unit,
             'image' => $this->image,
             'image_disk' => $this->image_disk ?: 'public',
-            'image_url' => $this->imageUrl(),
-            'image_urls' => $this->imageUrls(),
+            'image_url' => $this->resource->imageUrl(),
+            'image_urls' => $this->resource->imageUrls(),
             'is_active' => $this->is_active,
             'completed_sold_quantity' => isset($this->completed_sold_quantity) ? (int) $this->completed_sold_quantity : null,
             'category' => new CategoryResource($this->whenLoaded('category')),
@@ -37,47 +35,5 @@ class ProductResource extends JsonResource
             'category_ids' => $this->whenLoaded('categories', fn ($categories): array => $categories->modelKeys(), [$this->category_id]),
             'inventories' => InventoryResource::collection($this->whenLoaded('inventories')),
         ];
-    }
-
-    private function imageUrl(): ?string
-    {
-        if (! $this->image) {
-            return null;
-        }
-
-        if (Str::startsWith($this->image, ['http://', 'https://', '/'])) {
-            return $this->image;
-        }
-
-        $disk = $this->image_disk ?: 'public';
-        if (config('filesystems.disks.'.$disk.'.driver') === 'local') {
-            return '/storage/'.ltrim($this->image, '/');
-        }
-
-        return Storage::disk($disk)->url($this->image);
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function imageUrls(): array
-    {
-        $paths = $this->images ?: ($this->image ? [$this->image] : []);
-
-        return collect($paths)
-            ->map(function (string $path): ?string {
-                if (Str::startsWith($path, ['http://', 'https://', '/'])) {
-                    return $path;
-                }
-
-                $disk = $this->image_disk ?: 'public';
-
-                return config('filesystems.disks.'.$disk.'.driver') === 'local'
-                    ? '/storage/'.ltrim($path, '/')
-                    : Storage::disk($disk)->url($path);
-            })
-            ->filter()
-            ->values()
-            ->all();
     }
 }

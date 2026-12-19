@@ -128,7 +128,7 @@
             <div data-member-brand-slot class="flex min-w-0 flex-1 items-center"></div>
         @else
             <a href="{{ $sidebar['home'] }}" class="{{ in_array($role, ['owner', 'member'], true) ? 'public-brand dashboard-sidebar-brand' : 'flex items-center gap-3' }}">
-                <span class="{{ in_array($role, ['owner', 'member'], true) ? 'public-brand-mark' : 'flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#98E4FF] to-[#687EFF] text-sm font-bold text-white shadow-sm' }}" aria-hidden="true">N</span>
+                <img class="nivora-brand-logo" src="{{ asset('images/nivora-logo.png') }}" alt="Nivora" width="640" height="199">
                 <span class="{{ in_array($role, ['owner', 'member'], true) ? 'public-brand-name' : '' }}">
                     @if (in_array($role, ['owner', 'member'], true))
                         NIVORA

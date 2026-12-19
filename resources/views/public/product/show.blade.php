@@ -6,29 +6,8 @@
     @php
         $categoryName = $product->category?->name ?? 'Produk lokal';
         $categoryNames = $product->categories->pluck('name')->filter()->values();
-        $imageDiskName = $product->image_disk ?: 'public';
-        $imageDisk = \Illuminate\Support\Facades\Storage::disk($imageDiskName);
-        $resolveProductImage = function (?string $path) use ($imageDisk, $imageDiskName): ?string {
-            if (! $path) {
-                return null;
-            }
-            if (\Illuminate\Support\Str::startsWith($path, ['http://', 'https://', '/'])) {
-                return $path;
-            }
-            if ($imageDisk->exists($path)) {
-                return 'data:'.($imageDisk->mimeType($path) ?: 'application/octet-stream').';base64,'.base64_encode($imageDisk->get($path));
-            }
-
-            return config('filesystems.disks.'.$imageDiskName.'.driver') === 'local'
-                ? '/storage/'.ltrim($path, '/')
-                : $imageDisk->url($path);
-        };
-        $productImages = collect($product->images ?: ($product->image ? [$product->image] : []))
-            ->map(fn (string $path): ?string => $resolveProductImage($path))
-            ->filter()
-            ->unique()
-            ->values();
-        $productImage = $resolveProductImage($product->image) ?? $productImages->first();
+        $productImages = collect($product->imageUrls());
+        $productImage = $product->imageUrl() ?? $productImages->first();
         $stockByLocation = $product->inventories
             ->filter(fn ($inventory) => $inventory->outlet?->status === 'active')
             ->map(fn ($inventory): array => [
@@ -89,7 +68,7 @@
                     <span>/ {{ $product->unit ?: 'unit' }}</span>
                 </div>
 
-                <button type="button" data-cart-add data-product-id="{{ $product->id }}" data-product-name="{{ $product->name }}" data-product-price="{{ $product->selling_price }}" data-product-image="{{ $productImage ?? '' }}" @disabled($totalStock < 1) class="product-detail-v2-cart-button disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="button" data-cart-add data-product-id="{{ $product->id }}" data-product-name="{{ $product->name }}" data-product-price="{{ $product->selling_price }}" data-product-image="{{ $productImage ?? '' }}" data-product-url="{{ route('product.show', ['product' => $product->id]) }}" @disabled($totalStock < 1) class="product-detail-v2-cart-button disabled:cursor-not-allowed disabled:opacity-50">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.5L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
                     {{ $totalStock > 0 ? 'Tambah ke keranjang' : 'Stok sedang habis' }}
                 </button>

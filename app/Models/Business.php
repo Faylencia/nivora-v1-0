@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Throwable;
 
 class Business extends Model
 {
@@ -27,6 +30,40 @@ class Business extends Model
     public function locationName(): string
     {
         return $this->location_name ?: $this->name;
+    }
+
+    public function logoUrl(): ?string
+    {
+        if (! is_string($this->logo) || trim($this->logo) === '') {
+            return null;
+        }
+
+        $path = trim($this->logo);
+
+        if (Str::startsWith($path, ['http://', 'https://', '//'])) {
+            return $path;
+        }
+
+        if (Str::startsWith($path, '/')) {
+            if (! Str::startsWith($path, '/storage/')) {
+                return $path;
+            }
+
+            $storagePath = Str::after($path, '/storage/');
+
+            return $this->logoFileExists($storagePath) ? $path : null;
+        }
+
+        return $this->logoFileExists($path) ? '/storage/'.ltrim($path, '/') : null;
+    }
+
+    private function logoFileExists(string $path): bool
+    {
+        try {
+            return Storage::disk('public')->exists($path);
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     public function categories(): HasMany

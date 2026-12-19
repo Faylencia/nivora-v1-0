@@ -2,8 +2,7 @@
     <div class="public-footer-inner">
         <div class="public-footer-brand">
             <a href="{{ route('home') }}" class="public-brand" aria-label="Nivora home">
-                <span class="public-brand-mark" aria-hidden="true">N</span>
-                <span class="public-brand-name">NIVORA</span>
+                <img class="nivora-brand-logo" src="{{ asset('images/nivora-logo.png') }}" alt="Nivora" width="640" height="199">
             </a>
             <span class="public-footer-eyebrow">PLATFORM BISNIS LOKAL</span>
             <p class="public-footer-brand-heading">Mendorong bisnis lokal tumbuh dan dikenal lebih luas.</p>

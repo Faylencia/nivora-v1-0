@@ -19,7 +19,7 @@ class BusinessResource extends JsonResource
             'maps_url' => $this->maps_url,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
-            'logo' => $this->logo,
+            'logo' => $this->resource->logoUrl(),
             'status' => $this->status,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

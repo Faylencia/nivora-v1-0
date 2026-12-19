@@ -78,8 +78,7 @@
             <div class="public-header-inner flex h-20 items-center justify-between">
                 <div data-public-brand-slot class="public-brand-slot {{ $dashboard ? 'dashboard-brand-slot' : '' }}">
                     <a href="{{ route('home') }}" data-public-brand class="public-brand" aria-label="Nivora home">
-                        <span class="public-brand-mark" aria-hidden="true">N</span>
-                        <span class="public-brand-name">NIVORA</span>
+                        <img class="nivora-brand-logo" src="{{ asset('images/nivora-logo.png') }}" alt="Nivora" width="640" height="199" decoding="async">
                     </a>
                 </div>
 
@@ -90,6 +89,12 @@
                 </div>
 
                 <div class="public-header-actions flex items-center gap-3">
+                    @if (! $dashboard)
+                        <button type="button" data-cart-trigger class="public-login-link public-auth-icon-link public-header-cart-button" aria-controls="public-cart-drawer" aria-expanded="false" aria-label="Buka keranjang belanja" title="Keranjang belanja">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.5L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+                            <span class="public-cart-badge" data-cart-count hidden>0</span>
+                        </button>
+                    @endif
                     <div data-auth-guest class="flex items-center gap-3">
                         <a href="{{ route('login') }}" class="public-login-link public-auth-icon-link" aria-label="Profil" title="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg></a>
                     </div>
@@ -119,6 +124,13 @@
                     <a href="{{ $item['href'] }}" aria-current="{{ ($item['active'] ?? false) ? 'page' : 'false' }}" class="public-site-mobile-link block rounded-xl px-3 py-3 text-sm font-medium text-[#5e647f] transition hover:bg-white hover:text-[#1f2544]">{{ $item['label'] }}</a>
                 @endforeach
                 <div class="mt-3 space-y-1 border-t border-[#e7ebff] pt-3">
+                    @if (! $dashboard)
+                        <button type="button" data-cart-trigger class="public-mobile-profile-link public-mobile-cart-link" aria-controls="public-cart-drawer" aria-expanded="false">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.5L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+                            <span>Keranjang belanja</span>
+                            <span class="public-cart-badge public-cart-inline-count" data-cart-count hidden>0</span>
+                        </button>
+                    @endif
                     <div data-auth-guest class="flex">
                         <a href="{{ route('login') }}" class="public-mobile-profile-link"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg><span>Profil / Masuk</span></a>
                     </div>

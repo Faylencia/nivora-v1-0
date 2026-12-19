@@ -139,7 +139,7 @@ function initializeBusinessDetail(root) {
                                 </div>
                                 <div class="mt-3 flex items-center justify-between gap-2">
                                     <strong class="truncate text-sm font-bold text-[#25345d]">${productPrice}</strong>
-                                    <button type="button" data-cart-add data-product-id="${Number(product.id)}" data-product-name="${escapeHtml(product.name)}" data-product-price="${Number(product.selling_price || 0)}" data-product-image="${escapeHtml(product.image_url || '')}" aria-label="Masukkan ${escapeHtml(product.name)} ke keranjang" class="public-product-cart-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f20d2d] text-white shadow-sm transition hover:bg-[#d90021] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-200">
+                                    <button type="button" data-cart-add data-product-id="${Number(product.id)}" data-product-name="${escapeHtml(product.name)}" data-product-price="${Number(product.selling_price || 0)}" data-product-image="${escapeHtml(product.image_url || '')}" data-product-url="/product/${Number(product.id)}" aria-label="Masukkan ${escapeHtml(product.name)} ke keranjang" class="public-product-cart-button inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f20d2d] text-white shadow-sm transition hover:bg-[#d90021] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-200">
                                         <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.5L21 8H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
                                     </button>
                                 </div>
@@ -644,7 +644,7 @@ function initializeSuperAdminStores(root) {
             });
             editForm.dataset.businessId = String(business.id);
             editForm.dataset.currentPhoto = editButton.dataset.logoUrl || editForm.dataset.defaultPhoto;
-            editForm.querySelector('[data-store-remove-photo-wrap]').classList.toggle('hidden', !business.logo);
+            editForm.querySelector('[data-store-remove-photo-wrap]').classList.toggle('hidden', !editButton.dataset.logoUrl);
             setPhotoPreview(editForm, editForm.dataset.currentPhoto);
             editModal.classList.remove('hidden');
             editModal.classList.add('flex');

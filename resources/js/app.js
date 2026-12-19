@@ -342,6 +342,207 @@ function initializePublicHeroCarousel() {
 }
 
 function initializePublicCart() {
+    const storageKey = 'nivora.cart';
+    const drawer = document.querySelector('[data-cart-drawer]');
+    const overlay = document.querySelector('[data-cart-overlay]');
+    const triggers = Array.from(document.querySelectorAll('[data-cart-trigger]'));
+    const itemsContainer = drawer?.querySelector('[data-cart-items]');
+    const emptyState = drawer?.querySelector('[data-cart-empty]');
+    const footer = drawer?.querySelector('[data-cart-footer]');
+    const subtotalElement = drawer?.querySelector('[data-cart-subtotal]');
+    const countLine = drawer?.querySelector('[data-cart-count-line]');
+
+    const formatRupiah = (value) => `Rp${new Intl.NumberFormat('id-ID').format(Math.max(0, Math.round(Number(value) || 0)))}`;
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+    })[character]);
+
+    const readCart = () => {
+        try {
+            const storedCart = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+            if (!Array.isArray(storedCart)) {
+                return [];
+            }
+
+            return storedCart
+                .map((item) => ({
+                    id: Number(item.id),
+                    name: String(item.name || 'Produk'),
+                    price: Math.max(0, Number(item.price) || 0),
+                    image: typeof item.image === 'string' ? item.image : '',
+                    url: typeof item.url === 'string' ? item.url : '',
+                    quantity: Math.min(99, Math.max(1, Number.parseInt(item.quantity, 10) || 1)),
+                }))
+                .filter((item) => item.id > 0);
+        } catch {
+            return [];
+        }
+    };
+
+    let cart = readCart();
+    let lastFocusedElement = null;
+
+    const persistCart = () => {
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify(cart));
+        } catch {
+            // The cart still works for this page when browser storage is unavailable.
+        }
+    };
+
+    const totalQuantity = () => cart.reduce((total, item) => total + item.quantity, 0);
+    const cartSubtotal = () => cart.reduce((total, item) => total + item.price * item.quantity, 0);
+
+    const showNotice = (message) => {
+        let notice = document.querySelector('[data-cart-notice]');
+        if (!notice) {
+            notice = document.createElement('div');
+            notice.dataset.cartNotice = '';
+            notice.setAttribute('role', 'status');
+            notice.setAttribute('aria-live', 'polite');
+            notice.className = 'public-cart-notice';
+            document.body.append(notice);
+        }
+
+        notice.textContent = message;
+        notice.classList.add('is-visible');
+        window.clearTimeout(notice.hideTimer);
+        notice.hideTimer = window.setTimeout(() => notice.classList.remove('is-visible'), 2400);
+    };
+
+    const renderCart = () => {
+        const quantity = totalQuantity();
+
+        document.querySelectorAll('[data-cart-count]').forEach((badge) => {
+            badge.textContent = String(quantity);
+            badge.hidden = quantity === 0;
+        });
+
+        if (countLine) {
+            countLine.textContent = quantity > 0
+                ? `${quantity} produk siap ditinjau`
+                : 'Belum ada produk';
+        }
+
+        if (!drawer || !itemsContainer || !emptyState || !footer) {
+            return;
+        }
+
+        const isEmpty = cart.length === 0;
+        emptyState.hidden = !isEmpty;
+        itemsContainer.hidden = isEmpty;
+        footer.hidden = isEmpty;
+
+        if (subtotalElement) {
+            subtotalElement.textContent = formatRupiah(cartSubtotal());
+        }
+
+        if (isEmpty) {
+            itemsContainer.innerHTML = '';
+            return;
+        }
+
+        itemsContainer.innerHTML = cart.map((item) => {
+            const productUrl = item.url || `/product/${item.id}`;
+            const imageMarkup = item.image
+                ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async">`
+                : `<span class="public-cart-item-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v9m8-4.5-8 4.5-8-4.5"/></svg></span>`;
+
+            return `
+                <article class="public-cart-item" data-cart-item="${item.id}">
+                    <a href="${escapeHtml(productUrl)}" class="public-cart-item-media" aria-label="Lihat ${escapeHtml(item.name)}">${imageMarkup}</a>
+                    <div class="public-cart-item-content">
+                        <div class="public-cart-item-top">
+                            <div class="public-cart-item-copy">
+                                <h3><a href="${escapeHtml(productUrl)}">${escapeHtml(item.name)}</a></h3>
+                                <p>${formatRupiah(item.price)} / produk</p>
+                            </div>
+                            <button type="button" data-cart-remove="${item.id}" class="public-cart-item-remove" aria-label="Hapus ${escapeHtml(item.name)} dari keranjang" title="Hapus produk">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6"/></svg>
+                            </button>
+                        </div>
+                        <div class="public-cart-item-bottom">
+                            <div class="public-cart-quantity" role="group" aria-label="Jumlah ${escapeHtml(item.name)}">
+                                <button type="button" data-cart-decrease="${item.id}" aria-label="Kurangi jumlah ${escapeHtml(item.name)}" ${item.quantity <= 1 ? 'disabled' : ''}>−</button>
+                                <span aria-live="polite">${item.quantity}</span>
+                                <button type="button" data-cart-increase="${item.id}" aria-label="Tambah jumlah ${escapeHtml(item.name)}" ${item.quantity >= 99 ? 'disabled' : ''}>+</button>
+                            </div>
+                            <strong class="public-cart-item-total">${formatRupiah(item.price * item.quantity)}</strong>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }).join('');
+    };
+
+    const bumpCartBadges = () => {
+        document.querySelectorAll('[data-cart-count]').forEach((badge) => {
+            if (badge.hidden) {
+                return;
+            }
+
+            badge.classList.remove('is-bumping');
+            void badge.offsetWidth;
+            badge.classList.add('is-bumping');
+            window.clearTimeout(badge.bumpTimer);
+            badge.bumpTimer = window.setTimeout(() => badge.classList.remove('is-bumping'), 420);
+        });
+    };
+
+    const isCartOpen = () => Boolean(drawer?.classList.contains('is-open'));
+
+    const openCart = () => {
+        if (!drawer || !overlay) {
+            return;
+        }
+
+        lastFocusedElement = document.activeElement;
+        drawer.classList.add('is-open');
+        drawer.removeAttribute('inert');
+        drawer.setAttribute('aria-hidden', 'false');
+        overlay.classList.add('is-open');
+        document.documentElement.classList.add('public-cart-is-open');
+        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'true'));
+
+        const mobileMenu = document.querySelector('[data-mobile-menu]');
+        mobileMenu?.classList.add('hidden');
+        document.querySelector('[data-mobile-nav-toggle]')?.setAttribute('aria-expanded', 'false');
+
+        window.setTimeout(() => drawer.querySelector('[data-cart-close]')?.focus(), 120);
+    };
+
+    const closeCart = (restoreFocus = true) => {
+        if (!drawer || !overlay) {
+            return;
+        }
+
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('inert', '');
+        drawer.setAttribute('aria-hidden', 'true');
+        overlay.classList.remove('is-open');
+        document.documentElement.classList.remove('public-cart-is-open');
+        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+
+        if (restoreFocus && lastFocusedElement instanceof HTMLElement) {
+            lastFocusedElement.focus({ preventScroll: true });
+        }
+    };
+
+    const updateItemQuantity = (productId, nextQuantity) => {
+        const item = cart.find((cartItem) => cartItem.id === productId);
+        if (!item) {
+            return;
+        }
+
+        item.quantity = Math.min(99, Math.max(1, nextQuantity));
+        persistCart();
+        renderCart();
+    };
+
     document.addEventListener('click', (event) => {
         const button = event.target.closest('[data-cart-add]');
         if (!button) {
@@ -353,50 +554,115 @@ function initializePublicCart() {
             return;
         }
 
-        let cart = [];
-        try {
-            cart = JSON.parse(window.localStorage.getItem('nivora.cart') || '[]');
-            if (!Array.isArray(cart)) {
-                cart = [];
-            }
-        } catch {
-            cart = [];
-        }
-
-        const existingProduct = cart.find((item) => Number(item.id) === productId);
+        const productName = button.dataset.productName || 'Produk';
+        const existingProduct = cart.find((item) => item.id === productId);
         if (existingProduct) {
-            existingProduct.quantity = Number(existingProduct.quantity || 1) + 1;
+            existingProduct.name = productName;
+            existingProduct.price = Math.max(0, Number(button.dataset.productPrice) || 0);
+            existingProduct.image = button.dataset.productImage || existingProduct.image;
+            existingProduct.quantity = Math.min(99, Number(existingProduct.quantity || 1) + 1);
         } else {
             cart.push({
                 id: productId,
-                name: button.dataset.productName,
-                price: Number(button.dataset.productPrice),
-                image: button.dataset.productImage,
+                name: productName,
+                price: Math.max(0, Number(button.dataset.productPrice) || 0),
+                image: button.dataset.productImage || '',
+                url: button.dataset.productUrl || `/product/${productId}`,
                 quantity: 1,
             });
         }
 
-        try {
-            window.localStorage.setItem('nivora.cart', JSON.stringify(cart));
-        } catch {
+        persistCart();
+        renderCart();
+        bumpCartBadges();
+        showNotice(`${productName} ditambahkan ke keranjang`);
+    });
+
+    triggers.forEach((trigger) => {
+        trigger.addEventListener('click', openCart);
+    });
+
+    document.querySelectorAll('[data-cart-close], [data-cart-continue]').forEach((closeButton) => {
+        closeButton.addEventListener('click', () => closeCart());
+    });
+
+    overlay?.addEventListener('click', () => closeCart());
+
+    drawer?.addEventListener('click', (event) => {
+        const increaseButton = event.target.closest('[data-cart-increase]');
+        if (increaseButton) {
+            const productId = Number(increaseButton.dataset.cartIncrease);
+            const item = cart.find((cartItem) => cartItem.id === productId);
+            if (item) {
+                updateItemQuantity(productId, item.quantity + 1);
+            }
             return;
         }
 
-        let notice = document.querySelector('[data-cart-notice]');
-        if (!notice) {
-            notice = document.createElement('div');
-            notice.dataset.cartNotice = '';
-            notice.setAttribute('role', 'status');
-            notice.setAttribute('aria-live', 'polite');
-            notice.className = 'public-cart-notice';
-            document.body.append(notice);
+        const decreaseButton = event.target.closest('[data-cart-decrease]');
+        if (decreaseButton) {
+            const productId = Number(decreaseButton.dataset.cartDecrease);
+            const item = cart.find((cartItem) => cartItem.id === productId);
+            if (item) {
+                updateItemQuantity(productId, item.quantity - 1);
+            }
+            return;
         }
 
-        notice.textContent = `${button.dataset.productName} ditambahkan ke keranjang`;
-        notice.classList.add('is-visible');
-        window.clearTimeout(notice.hideTimer);
-        notice.hideTimer = window.setTimeout(() => notice.classList.remove('is-visible'), 2400);
+        const removeButton = event.target.closest('[data-cart-remove]');
+        if (removeButton) {
+            const productId = Number(removeButton.dataset.cartRemove);
+            cart = cart.filter((item) => item.id !== productId);
+            persistCart();
+            renderCart();
+            return;
+        }
+
+        if (event.target.closest('[data-cart-clear]')) {
+            cart = [];
+            persistCart();
+            renderCart();
+            showNotice('Keranjang dikosongkan');
+        }
     });
+
+    drawer?.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') {
+            return;
+        }
+
+        const focusableElements = Array.from(drawer.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+            .filter((element) => element.offsetParent !== null);
+
+        if (focusableElements.length === 0) {
+            return;
+        }
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+        if (event.shiftKey && document.activeElement === firstElement) {
+            event.preventDefault();
+            lastElement.focus();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+            event.preventDefault();
+            firstElement.focus();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isCartOpen()) {
+            closeCart();
+        }
+    });
+
+    window.addEventListener('storage', (event) => {
+        if (event.key === storageKey) {
+            cart = readCart();
+            renderCart();
+        }
+    });
+
+    renderCart();
 }
 
 function initializeProductPhotoGalleries() {

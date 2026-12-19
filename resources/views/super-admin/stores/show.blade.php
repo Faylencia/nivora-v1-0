@@ -9,7 +9,7 @@
             <a href="{{ route('super-admin.stores.edit', ['store' => $store->id]) }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#687EFF] px-4 text-sm font-semibold text-white">Edit</a>
         </x-page-header>
         <section class="relative isolate h-52 overflow-hidden rounded-[26px] border border-[#e6eaff] bg-gradient-to-br from-[#e8edff] to-[#dff5ff] shadow-[0_18px_50px_rgba(49,67,130,0.1)] sm:h-64">
-            <img src="{{ $store->logo ? (\Illuminate\Support\Str::startsWith($store->logo, '/') ? $store->logo : request()->getBaseUrl().'/storage/'.ltrim($store->logo, '/')) : asset('images/default-store.svg') }}" alt="Foto toko {{ $store->name }}" class="absolute inset-0 -z-10 h-full w-full object-cover">
+            <img src="{{ $store->logoUrl() ?? asset('images/default-store.svg') }}" alt="Foto toko {{ $store->name }}" class="absolute inset-0 -z-10 h-full w-full object-cover">
             <div class="absolute inset-0 -z-0 bg-gradient-to-t from-[#101633]/65 via-[#101633]/10 to-transparent"></div>
             <div class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 sm:p-7"><div><span class="inline-flex rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur">Foto toko</span><h2 class="mt-2 text-xl font-semibold text-white drop-shadow sm:text-2xl">{{ $store->name }}</h2></div><span class="rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur {{ $store->status === 'active' ? 'bg-emerald-400/20 text-white' : 'bg-white/20 text-white' }}">{{ $store->status === 'active' ? 'Aktif' : 'Nonaktif' }}</span></div>
         </section>

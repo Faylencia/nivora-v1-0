@@ -9,8 +9,6 @@ use App\Models\Promo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class MemberDirectoryController extends ApiController
 {
@@ -62,7 +60,7 @@ class MemberDirectoryController extends ApiController
                 'phone' => $business->phone,
                 'address' => $business->address,
                 'maps_url' => $business->maps_url,
-                'logo' => $this->publicImageUrl($business->logo),
+                'logo' => $business->logoUrl(),
             ],
             'locations' => $locations->map(fn (Business $location): array => [
                 'id' => $location->id,
@@ -85,7 +83,7 @@ class MemberDirectoryController extends ApiController
             'products' => $products->map(fn ($product): array => [
                 'id' => $product->id,
                 'name' => $product->name,
-                'image_url' => $this->publicProductImage($product->image, $product->image_disk ?: 'public'),
+                'image_url' => $product->imageUrl(),
                 'description' => $product->description,
                 'category' => $product->category?->name,
                 'category_icon' => $product->category?->icon,
@@ -128,11 +126,8 @@ class MemberDirectoryController extends ApiController
         return $this->success([
             'id' => $product->id,
             'name' => $product->name,
-            'image_url' => $this->publicProductImage($product->image, $product->image_disk ?: 'public'),
-            'image_urls' => collect($product->images ?: ($product->image ? [$product->image] : []))
-                ->map(fn (string $path): ?string => $this->publicProductImage($path, $product->image_disk ?: 'public'))
-                ->filter()
-                ->values(),
+            'image_url' => $product->imageUrl(),
+            'image_urls' => $product->imageUrls(),
             'description' => $product->description,
             'category' => $product->category?->name,
             'category_icon' => $product->category?->icon ?: 'package',
@@ -156,46 +151,5 @@ class MemberDirectoryController extends ApiController
                     'stock' => max(0, $inventory->stock - $inventory->reserved_stock),
                 ])->values(),
         ], 'Detail produk dan stok per outlet.');
-    }
-
-    private function publicImageUrl(?string $path, string $disk = 'public'): ?string
-    {
-        if (! $path) {
-            return null;
-        }
-
-        if (Str::startsWith($path, ['http://', 'https://'])) {
-            return $path;
-        }
-
-        return config('filesystems.disks.'.$disk.'.driver') === 'local'
-            ? '/storage/'.ltrim($path, '/')
-            : Storage::disk($disk)->url($path);
-    }
-
-    private function publicProductImage(?string $path, string $disk = 'public'): ?string
-    {
-        if (! $path || Str::startsWith($path, ['http://', 'https://'])) {
-            return $path;
-        }
-
-        $storagePath = Str::startsWith($path, '/storage/')
-            ? Str::after($path, '/storage/')
-            : ltrim($path, '/');
-        $storage = Storage::disk($disk);
-
-        if ($storage->exists($storagePath)) {
-            $mimeType = $storage->mimeType($storagePath) ?: 'application/octet-stream';
-
-            return 'data:'.$mimeType.';base64,'.base64_encode($storage->get($storagePath));
-        }
-
-        if (Str::startsWith($path, '/')) {
-            return $path;
-        }
-
-        return config('filesystems.disks.'.$disk.'.driver') === 'local'
-            ? '/storage/'.$storagePath
-            : $storage->url($storagePath);
     }
 }
